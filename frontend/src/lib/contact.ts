@@ -4,7 +4,7 @@
 // `booking` is the makeup-appointment line.
 export const WHATSAPP_NUMBERS = {
   school: "919818793850",
-  onlineClass: "919584337006",
+  onlineClass: "919818793850",
   booking: "918448229694",
 } as const;
 

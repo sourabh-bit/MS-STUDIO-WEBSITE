@@ -39,5 +39,5 @@ export const ONLINE_CLASS_DETAILS = {
   timeLabel: "To be announced",
   modeLabel: "Online (Live)",
   joiningNote: "Your link to join the live session will be shared with you before the class begins.",
-  supportWhatsApp: "919584337006",
+  supportWhatsApp: "919818793850",
 } as const;

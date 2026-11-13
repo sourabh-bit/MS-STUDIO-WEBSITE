@@ -15,7 +15,7 @@
 import { connectToDatabase } from "../src/db/connect.js";
 import { Payment } from "../src/models/Payment.js";
 
-const TEST_MOBILES = ["9584337006", "8796363118", "8799770640", "9928069664", "8920135102"];
+const TEST_MOBILES = ["8796363118", "8799770640", "9928069664", "8920135102"];
 
 const run = async () => {
   await connectToDatabase();

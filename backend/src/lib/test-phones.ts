@@ -6,7 +6,7 @@
 //
 // Set TEST_PHONE_NUMBERS (comma-separated, any format) to change the list;
 // "none" turns it off.
-const DEFAULT_TEST_PHONE_NUMBERS = "8920135102,9584337006";
+const DEFAULT_TEST_PHONE_NUMBERS = "8920135102";
 
 const digitsOf = (value: string) => (value || "").replace(/\D/g, "");
 
@@ -23,8 +23,8 @@ const testNumbers = () => {
     .filter((digits) => digits.length >= 7);
 };
 
-// Numbers arrive in several shapes ("+919584337006", "9584337006",
-// "+91-9584337006"), so match when one ends with the other.
+// Numbers arrive in several shapes ("+918920135102", "8920135102",
+// "+91-8920135102"), so match when one ends with the other.
 export const isTestPhone = (value: string | null | undefined) => {
   const digits = digitsOf(value ?? "");
 
