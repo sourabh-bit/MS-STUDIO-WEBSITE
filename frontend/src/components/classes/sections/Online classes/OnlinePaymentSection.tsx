@@ -7,13 +7,14 @@ import { INTEREST_UPDATES_LINE } from "@/components/classes/RegistrationClosedDi
 import {
   IS_ONLINE_REGISTRATION_OPEN,
   MASTERCLASS_DETAILS,
+  ONLINE_ORIGINAL_FEE,
   ONLINE_DISCOUNT_PERCENT,
   formatInrSymbol,
 } from "@/lib/masterclass";
 
 import type { OnlineCtaProps } from "./types";
 
-const STEPS = ["Verify mobile", "Your details", "Secure payment"];
+const STEPS = ["Your details", "Secure payment"];
 
 type OnlinePaymentSectionProps = OnlineCtaProps & {
   onRegisterInterest: () => void;
@@ -84,13 +85,14 @@ const OnlinePaymentSection = ({ onOpenCheckout, onRegisterInterest, isEnrolled, 
               {/* List price first, then the offer price, so the eye reads 20k → 15k */}
               <p className="mb-1 whitespace-nowrap font-display text-3xl text-foreground/45 min-[400px]:text-4xl md:text-[2.75rem]">
                 <span className="line-through decoration-dusty-rose decoration-2">
-                  {formatInrSymbol(MASTERCLASS_DETAILS.originalBaseFee)}
-                </span>{" "}
-                <span className="text-lg min-[400px]:text-xl md:text-2xl">+ GST</span>
+                  {formatInrSymbol(ONLINE_ORIGINAL_FEE)}
+                </span>
               </p>
               <p className="mb-4 whitespace-nowrap font-display text-4xl text-foreground min-[400px]:text-5xl md:text-6xl">
-                {formatInrSymbol(MASTERCLASS_DETAILS.baseFee)}{" "}
-                <span className="align-middle text-xl min-[400px]:text-2xl md:text-3xl">+ GST</span>
+                {formatInrSymbol(MASTERCLASS_DETAILS.fee)}
+              </p>
+              <p className="-mt-3 mb-4 font-sans text-[11px] tracking-[0.2em] text-muted-foreground uppercase">
+                Inclusive of all taxes (18% GST)
               </p>
               <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
                 <span className="inline-flex items-center gap-2 border border-dusty-rose/40 px-3 py-1 font-sans text-[10px] font-medium tracking-[0.25em] text-dusty-rose uppercase sm:text-[11px]">
@@ -98,7 +100,7 @@ const OnlinePaymentSection = ({ onOpenCheckout, onRegisterInterest, isEnrolled, 
                   Save {ONLINE_DISCOUNT_PERCENT}%
                 </span>
                 <span className="font-sans text-xs font-medium tracking-[0.04em] text-dusty-rose sm:text-sm">
-                  You save {formatInrSymbol(MASTERCLASS_DETAILS.originalBaseFee - MASTERCLASS_DETAILS.baseFee)}
+                  You save {formatInrSymbol(ONLINE_ORIGINAL_FEE - MASTERCLASS_DETAILS.fee)}
                 </span>
               </div>
 

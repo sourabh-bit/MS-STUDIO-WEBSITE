@@ -137,6 +137,24 @@ export const env = {
     readOptional("GOOGLE_SHEETS_OFFLINE_INTEREST_TAB_NAME") || "2027 Offline Interest",
   googleSheetsOnlineInterestTabName:
     readOptional("GOOGLE_SHEETS_ONLINE_INTEREST_TAB_NAME") || "2027 Online Interest",
+  // Google Drive folder every issued invoice PDF is copied into, named
+  // "<Student name> - <Invoice No>.pdf" (see lib/drive.ts). Left blank, nothing is
+  // uploaded and invoices are only emailed, as before.
+  //
+  // How the server signs in to Drive:
+  // - A Shared Drive folder (Google Workspace): share it with the
+  //   GOOGLE_SHEETS_CLIENT_EMAIL service account as Content manager. No
+  //   other setting needed.
+  // - A folder in an ordinary Gmail account's My Drive: a service account
+  //   can't own files there (Google gives it no storage), so set
+  //   GOOGLE_DRIVE_CLIENT_ID / _CLIENT_SECRET / _REFRESH_TOKEN for that
+  //   Gmail account (scripts/get-drive-refresh-token.ts prints the token).
+  googleDriveInvoiceFolderId: readOptional("GOOGLE_DRIVE_INVOICE_FOLDER_ID"),
+  googleDriveClientId: readOptional("GOOGLE_DRIVE_CLIENT_ID"),
+  googleDriveClientSecret: readOptional("GOOGLE_DRIVE_CLIENT_SECRET"),
+  googleDriveRefreshToken: readOptional("GOOGLE_DRIVE_REFRESH_TOKEN"),
+  // How often invoices whose Drive upload failed are uploaded again.
+  driveRetryIntervalMs: Number(readOptional("DRIVE_RETRY_INTERVAL_MS") || 15 * 60 * 1000),
   // How often the sheets are checked against the database and anything
   // missing or out of date is fixed (see services/sheet-sync.service.ts).
   // On by default only on the live site — a staging or local server may

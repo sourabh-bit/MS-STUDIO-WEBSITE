@@ -1,32 +1,14 @@
 import { Clock } from "lucide-react";
 
 const MasterclassFlow = () => {
+  // Sunday, 3 January 2027, from 12 PM (IST). Only the start time is fixed,
+  // so the parts are listed in order rather than against exact times.
   const schedule = [
-    {
-      time: "12:00 PM – 12:30 PM",
-      title: "Introduction",
-      description: "Meet Meera and get an overview of the masterclass and how the session will flow."
-    },
-    {
-      time: "12:30 PM – 3:15 PM",
-      title: "Skin Prep & Full Bridal Look",
-      description: "Meera preps the skin for a flawless base, then creates her signature 2027 bridal look live, explaining every step from base to the final veil."
-    },
-    {
-      time: "3:15 PM – 4:15 PM",
-      title: "How to Achieve Flawless Skin on Dusky Skin",
-      description: "How to prep dusky and discoloured skin and achieve a flawless, even base that looks natural, never grey or ashy."
-    },
-    {
-      time: "4:15 PM – 5:00 PM",
-      title: "AI Editing Tools & Content Creation",
-      description: "The AI tools and editing tips Meera uses to showcase your work and attract clients."
-    },
-    {
-      time: "5:00 PM – 6:00 PM",
-      title: "QnA Session",
-      description: "Ask Meera your questions on technique, products, branding, and growing your career."
-    },
+    { time: "12:00 PM", title: "Introduction", description: "Meet Meera." },
+    { time: "Part 1", title: "Signature Glam Look", description: "The full look, live." },
+    { time: "Part 2", title: "The Right Technique to Use Brushes", description: "Brushes, strokes and blending." },
+    { time: "Part 3", title: "Step-by-Step Editing", description: "Editing your photos." },
+    { time: "To Close", title: "QnA Session", description: "Ask Meera anything." },
   ];
 
   return (

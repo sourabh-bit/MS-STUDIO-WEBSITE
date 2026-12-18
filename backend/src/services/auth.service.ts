@@ -329,3 +329,26 @@ export const ensureUserInClass = async (
 
   return String(classUser._id);
 };
+
+// The online masterclass has no OTP login: submitting its registration form
+// signs the student in under the WhatsApp number they gave, so the
+// checkout, payment and "you're enrolled" pages work exactly as they do
+// after an OTP login. The account's name and email are refreshed to what
+// they just typed, so the session never shows anyone else's details.
+// Online-class database only — it gives no access to the offline class.
+export const startOnlineSession = async (input: { phone: string; name: string; email: string }) => {
+  await connectToDatabase();
+
+  const user = await userModelFor("online").findOneAndUpdate(
+    { phone: input.phone },
+    {
+      $set: { name: input.name, email: input.email, lastLoginAt: new Date() },
+      $setOnInsert: { phone: input.phone },
+    },
+    { new: true, upsert: true },
+  );
+
+  const token = signSessionToken({ userId: String(user._id), variant: "online" });
+
+  return { token, user: toPublicUser(user) };
+};

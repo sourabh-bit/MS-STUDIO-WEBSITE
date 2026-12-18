@@ -5,11 +5,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getCourseAdvanceFee, ONLINE_CLASS_DETAILS } from "../src/config/courses.js";
+import { CURRENT_ONLINE_COURSE_NAME, getCourseAdvanceFee, ONLINE_CLASS_DETAILS } from "../src/config/courses.js";
 import { buildInvoiceEmail } from "../src/lib/mailer.js";
 import { renderInvoicePdf } from "../src/services/invoice.service.js";
 
-const COURSE_NAME = "Meera Sakhrani Online Masterclass";
+const COURSE_NAME = CURRENT_ONLINE_COURSE_NAME;
 const INVOICE_NO = "MSB-B2C/PREVIEW";
 
 const main = async () => {

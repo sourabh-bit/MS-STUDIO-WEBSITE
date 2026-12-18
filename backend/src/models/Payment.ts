@@ -128,6 +128,14 @@ const paymentSchema = new Schema(
       type: Date,
       default: null,
     },
+    // The invoice PDF's copy in the Google Drive invoice folder (see
+    // lib/drive.ts). Empty until uploaded — the Drive retry job picks up
+    // any invoice still without one.
+    invoiceDriveFileId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     // Distinguishes the one-shot masterclass advance from a partial payment
     // against the second-installment balance. Documents created before this
     // field existed have no value at all (not even null) — see the

@@ -1,5 +1,6 @@
 import { env } from "../config/env.js";
-import { reconcilePendingPayments } from "../services/payment.service.js";
+import { isDriveConfigured } from "./drive.js";
+import { reconcilePendingPayments, uploadMissingInvoicesToDrive } from "../services/payment.service.js";
 import { syncSheetsWithDatabase } from "../services/sheet-sync.service.js";
 import { logger } from "./logger.js";
 
@@ -52,4 +53,33 @@ export const startSheetSyncScheduler = () => {
   setTimeout(run, 30 * 1000);
   setInterval(run, env.sheetSyncIntervalMs);
   logger.info("Sheet sync scheduler started.", { intervalMs: env.sheetSyncIntervalMs });
+};
+
+// The same safety net for the Google Drive invoice folder: any invoice whose
+// upload failed is uploaded again on the next sweep. Runs once shortly
+// after boot too.
+export const startInvoiceDriveScheduler = () => {
+  if (!isDriveConfigured()) {
+    logger.info("Invoice Drive copies are off (GOOGLE_DRIVE_INVOICE_FOLDER_ID not set).");
+    return;
+  }
+
+  if (!env.driveRetryIntervalMs) {
+    logger.info("Invoice Drive retry scheduler is off (DRIVE_RETRY_INTERVAL_MS).");
+    return;
+  }
+
+  const run = async () => {
+    try {
+      await uploadMissingInvoicesToDrive();
+    } catch (error) {
+      logger.error("Invoice Drive retry sweep failed.", {
+        message: error instanceof Error ? error.message : "unknown error",
+      });
+    }
+  };
+
+  setTimeout(run, 60 * 1000);
+  setInterval(run, env.driveRetryIntervalMs);
+  logger.info("Invoice Drive retry scheduler started.", { intervalMs: env.driveRetryIntervalMs });
 };

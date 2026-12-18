@@ -28,9 +28,11 @@ export const registrationSchema = new Schema(
       lowercase: true,
       index: true,
     },
+    // Required on the offline form (checked in registration.service);
+    // optional on the online one.
     city: {
       type: String,
-      required: true,
+      default: "",
       trim: true,
     },
     // Required (an Indian state) only for buyers in India — see

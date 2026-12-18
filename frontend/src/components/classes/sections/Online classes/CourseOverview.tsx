@@ -3,17 +3,19 @@ import bridalImage from "@/assets/classes/online-bridal.webp";
 const CourseOverview = () => {
   const highlights = [{ label: "Effortless" }, { label: "Luxe Evolution" }, { label: "Fashion Forward" }];
 
-  // The two things the masterclass teaches, in the order they're taught.
+  // The three things the masterclass teaches, in the order they're taught.
   const lessons = [
     {
-      title: "Meera's Signature Bridal Look for 2027",
-      description:
-        "Watch Meera create her signature bridal look for 2027 live — a modern, luminous style set to define next season's brides. Every step is explained, from skin prep and a flawless base to the eyes, lips and the final veil, so you can recreate the full look on your own brides.",
+      title: "Signature Glam Look",
+      description: "Meera's signature glam look, created live, step by step.",
     },
     {
-      title: "Flawless Skin Work on Dusky & Discoloured Skin",
-      description:
-        "Dusky skin with uneven tone and discolouration needs its own approach. Meera shows how she preps it, corrects the uneven areas and matches the right shade and undertone, so the base looks even, glowing and natural, never grey, ashy or flat.",
+      title: "The Right Technique to Use Brushes",
+      description: "The right brush, stroke and blend for a flawless finish.",
+    },
+    {
+      title: "Step-by-Step Editing",
+      description: "Edit your photos so your work stands out online.",
     },
   ];
 
@@ -26,7 +28,7 @@ const CourseOverview = () => {
             What You Will Learn
           </span>
           <h2 className="heading-section-compact text-foreground">
-            Two Skills, One Masterclass
+            Three Skills, One Masterclass
           </h2>
         </div>
 

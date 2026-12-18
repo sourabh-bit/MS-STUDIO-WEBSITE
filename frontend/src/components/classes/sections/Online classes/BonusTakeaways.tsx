@@ -75,7 +75,7 @@ const BonusTakeaways = () => {
             Worth {formatInr(BONUS_VALUE)}+
           </p>
           <p className="mt-1.5 font-sans text-[11px] tracking-[0.12em] text-[#F8F3EB]/70 uppercase sm:text-xs sm:tracking-[0.15em] md:mt-2 md:text-sm">
-            Included in your {formatInr(MASTERCLASS_DETAILS.baseFee)} Masterclass
+            Included in your {formatInr(MASTERCLASS_DETAILS.fee)} Masterclass
           </p>
         </div>
 

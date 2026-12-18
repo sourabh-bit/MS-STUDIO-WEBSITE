@@ -13,6 +13,14 @@ const getCookieOptions = (): CookieOptions => ({
   path: "/",
 });
 
+// Signs the browser in (see startOnlineSession) — same cookie as an OTP login.
+export const setSessionCookie = (response: Response, token: string) => {
+  response.cookie(env.authCookieName, token, {
+    ...getCookieOptions(),
+    maxAge: SESSION_TTL_SECONDS * 1000,
+  });
+};
+
 const respondWithAuthError = (error: unknown, response: Response): boolean => {
   if (isHttpError(error)) {
     response.status(error.statusCode).json({ message: error.message });

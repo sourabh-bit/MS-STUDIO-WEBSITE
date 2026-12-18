@@ -40,14 +40,8 @@ type RegistrationRecord = {
   merchantTxnNo?: string;
   bankTxnId?: string;
   paidAt?: Date | null;
+  invoiceNo?: string;
 };
-
-// Same folding the registration form does for the live row: the sheets
-// have no Country column, so it goes into State for anyone outside India.
-const stateCell = (registration: RegistrationRecord) =>
-  !registration.country || registration.country.toLowerCase() === "india"
-    ? registration.state || ""
-    : [registration.state, registration.country].filter(Boolean).join(", ");
 
 const onlineEntries = async (): Promise<OnlineSheetEntry[]> => {
   const registrations = await OnlineRegistration.find({}).sort({ createdAt: 1 }).lean<RegistrationRecord[]>();
@@ -62,7 +56,11 @@ const onlineEntries = async (): Promise<OnlineSheetEntry[]> => {
       whatsappNumber: registration.whatsappNumber,
       email: registration.email,
       city: registration.city || "",
-      state: stateCell(registration),
+      // lib/sheets.ts folds the country into State on tabs with no Country
+      // column.
+      state: registration.state || "",
+      country: registration.country || "",
+      invoiceNo: registration.invoiceNo || "",
       instagramHandle: registration.instagramHandle,
       experienceMonths: registration.experienceMonths,
       courseName: registration.courseName,

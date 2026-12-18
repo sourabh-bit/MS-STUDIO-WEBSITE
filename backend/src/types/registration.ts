@@ -25,3 +25,22 @@ export type CreateRegistrationInput = {
   variant: RegistrationVariant;
   amount: number;
 };
+
+// The online masterclass form — no OTP login, so the WhatsApp number is
+// the student's identity. Only name, WhatsApp and email are required.
+export type CreateOnlineRegistrationInput = {
+  name: string;
+  // E.164, e.g. "+919876543210".
+  whatsappNumber: string;
+  email: string;
+  country?: string;
+  state?: string;
+  city?: string;
+  instagramHandle?: string;
+  wantsGstInvoice?: boolean;
+  // Required together when wantsGstInvoice is on.
+  billerName?: string;
+  gstin?: string;
+  address?: string;
+  courseName: string;
+};

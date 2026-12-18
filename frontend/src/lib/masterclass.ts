@@ -3,18 +3,22 @@
 // backend/src/config/courses.ts — the backend rejects any other amount at
 // payment time. `baseFee` is the pre-GST price shown on the brochure.
 export const MASTERCLASS_DETAILS = {
-  courseName: "Meera Sakhrani Online Masterclass",
+  // One per batch — must match CURRENT_ONLINE_COURSE_NAME in
+  // backend/src/config/courses.ts. A new name for each batch keeps students
+  // of an earlier one from being shown as "already enrolled".
+  courseName: "Meera Sakhrani Online Masterclass - 3 Jan 2027",
   // Pre-GST list price shown crossed out next to baseFee. Display only —
   // the amount charged is always `fee`.
   originalBaseFee: 20000,
   baseFee: 15000,
   fee: 17700,
   feeLabel: "One-time Masterclass Fee",
-  summaryLabel: "6-hour live online masterclass",
+  summaryLabel: "Live online masterclass · Sun, 3 Jan 2027",
   trustLine: "Secure payment via ICICI Bank",
-  // Shown on the brochure — update once the next batch is scheduled.
-  dateLabel: "To be announced",
-  timeLabel: "To be announced",
+  // Shown on the brochure. Keep in step with ONLINE_CLASS_DETAILS in
+  // backend/src/config/courses.ts (the confirmation email).
+  dateLabel: "Sunday, 3 January 2027",
+  timeLabel: "12:00 PM onwards (IST)",
   modeLabel: "Online (Live)",
 } as const;
 
@@ -30,7 +34,7 @@ export const MASTERCLASS_PREVIEW_VIDEO = {
 // Manual on/off switch for new online-masterclass registrations. While
 // false, every enrol button opens the "registrations closed" dialog
 // instead of the sign-up flow.
-export const IS_ONLINE_REGISTRATION_OPEN = false;
+export const IS_ONLINE_REGISTRATION_OPEN = true;
 
 // Price before 18% GST, for "₹X + GST" breakdowns. Every course fee is
 // charged GST-inclusive, and the invoice backs the tax out the same way.
@@ -41,6 +45,12 @@ export const preGstAmount = (inclusiveAmount: number) => Math.round(inclusiveAmo
 export const ONLINE_DISCOUNT_PERCENT = Math.round(
   (1 - MASTERCLASS_DETAILS.baseFee / MASTERCLASS_DETAILS.originalBaseFee) * 100,
 );
+
+// The list price including 18% GST (₹20,000 + GST = ₹23,600) — shown
+// crossed out next to `fee`, so both prices on the page include GST, the
+// same way the checkout breaks them down.
+export const ONLINE_ORIGINAL_FEE =
+  MASTERCLASS_DETAILS.originalBaseFee + Math.round(MASTERCLASS_DETAILS.originalBaseFee * 0.18);
 
 export const formatInrSymbol = (amount: number) =>
   `₹${new Intl.NumberFormat("en-IN").format(amount)}`;

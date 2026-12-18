@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { useAuth } from "@/context/AuthContext";
-import { checkRegistration } from "@/lib/registration";
 import { WHATSAPP_NUMBERS } from "@/lib/contact";
+import { getMyOnlineRegistration } from "@/lib/registration";
 import { getPaymentSummary } from "@/lib/payment";
 import { IS_ONLINE_REGISTRATION_OPEN, MASTERCLASS_DETAILS } from "@/lib/masterclass";
 
@@ -15,12 +15,14 @@ import OnlineGallery from "./sections/Online classes/OnlineGallery";
 import WhoShouldAttend from "./sections/Online classes/WhoShouldAttend";
 import OnlinePaymentSection from "./sections/Online classes/OnlinePaymentSection";
 import StickyPaymentBar from "./sections/Online classes/StickyPaymentBar";
-import RegistrationDialog from "./RegistrationDialog";
+import OnlineRegistrationDialog from "./OnlineRegistrationDialog";
 import RegistrationClosedDialog from "./RegistrationClosedDialog";
+import type { AuthUser } from "@/types/auth";
 
 const OnlineClasses = () => {
   const navigate = useNavigate();
-  const { user, requireAuth } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user, handleAuthenticated } = useAuth();
   const [isRegistrationOpen, setIsRegistrationOpen] = useState(false);
   const [isRegistrationClosedOpen, setIsRegistrationClosedOpen] = useState(false);
   const [closedDialogStart, setClosedDialogStart] = useState<"closed" | "interest">("closed");
@@ -79,68 +81,92 @@ const OnlineClasses = () => {
     navigate(`/classes/checkout?${params.toString()}`);
   };
 
-  // Same journey as the offline masterclass: OTP login → registration form
-  // (skipped if already on file) → review page → ICICI payment. Someone who
-  // has already paid lands on the checkout page's "You're enrolled" view
-  // rather than being able to pay a second time.
-  const openCheckout = () => {
-    // Checked before requireAuth, deliberately — no reason to make someone
-    // log in first just to be told registrations are closed.
-    if (!IS_ONLINE_REGISTRATION_OPEN && !isEnrolled) {
-      showRegistrationClosed();
+  // No OTP login for the online masterclass: every enrol button opens the
+  // registration form, and submitting it signs the student in under their
+  // WhatsApp number and goes on to the review page → ICICI payment.
+  // Someone who has already paid goes straight to the checkout page's
+  // "You're enrolled" view instead of being able to pay a second time.
+  const openCheckout = async () => {
+    if (checkInFlightRef.current) {
       return;
     }
 
-    requireAuth(async () => {
-      if (checkInFlightRef.current) {
+    if (isEnrolled) {
+      goToCheckout();
+      return;
+    }
+
+    if (!user) {
+      if (!IS_ONLINE_REGISTRATION_OPEN) {
+        showRegistrationClosed();
         return;
       }
 
-      checkInFlightRef.current = true;
-      setIsChecking(true);
+      setIsRegistrationOpen(true);
+      return;
+    }
 
-      try {
-        const alreadyRegistered = await checkRegistration(MASTERCLASS_DETAILS.courseName, "online");
+    // Signed in: check once more whether they've paid since the page loaded.
+    checkInFlightRef.current = true;
+    setIsChecking(true);
 
-        if (!alreadyRegistered) {
-          if (!IS_ONLINE_REGISTRATION_OPEN) {
-            showRegistrationClosed();
-            return;
-          }
+    try {
+      const summary = await getPaymentSummary(MASTERCLASS_DETAILS.courseName, "online").catch(() => null);
 
-          setIsRegistrationOpen(true);
-          return;
-        }
-
-        // Registered but never paid: once registrations close they can't
-        // pay either. Only students who already paid still get through, to
-        // the checkout page's "You're enrolled" view.
-        if (!IS_ONLINE_REGISTRATION_OPEN) {
-          const summary = await getPaymentSummary(MASTERCLASS_DETAILS.courseName, "online").catch(() => null);
-
-          if (summary?.advance.status !== "PAID") {
-            showRegistrationClosed();
-            return;
-          }
-        }
-
+      if (summary?.advance.status === "PAID") {
+        setIsEnrolled(true);
         goToCheckout();
-      } finally {
-        checkInFlightRef.current = false;
-        setIsChecking(false);
+        return;
       }
-    }, "online");
+
+      if (!IS_ONLINE_REGISTRATION_OPEN) {
+        showRegistrationClosed();
+        return;
+      }
+
+      // Already filled the form in (on this device, any time before) —
+      // straight to payment. Their details can be changed from there.
+      if (await getMyOnlineRegistration()) {
+        goToCheckout();
+        return;
+      }
+
+      setIsRegistrationOpen(true);
+    } finally {
+      checkInFlightRef.current = false;
+      setIsChecking(false);
+    }
   };
 
-  // Runs after the registration form is saved. This only takes the
-  // customer to the review page — the actual ICICI payment only starts
-  // when they click Pay Now there.
-  const handleRegistrationSuccess = () => {
+  // The checkout page sends someone back here with ?register=1 when they
+  // arrive there without having filled in the form on this device.
+  useEffect(() => {
+    if (searchParams.get("register") !== "1") {
+      return;
+    }
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("register");
+    setSearchParams(next, { replace: true });
+
+    if (IS_ONLINE_REGISTRATION_OPEN) {
+      setIsRegistrationOpen(true);
+    } else {
+      showRegistrationClosed();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Runs after the registration form is saved (the browser is now signed
+  // in). This only takes the student to the review page — the actual ICICI
+  // payment only starts when they click Pay Now there.
+  const handleRegistrationSuccess = (registeredUser: AuthUser) => {
+    handleAuthenticated(registeredUser);
     setIsRegistrationOpen(false);
     goToCheckout();
   };
 
-  const ctaProps = { onOpenCheckout: openCheckout, isEnrolled, isBusy: isChecking };
+  const ctaProps = { onOpenCheckout: () => void openCheckout(), isEnrolled, isBusy: isChecking };
 
   return (
     <>
@@ -158,12 +184,9 @@ const OnlineClasses = () => {
       </div>
       <StickyPaymentBar {...ctaProps} />
 
-      <RegistrationDialog
+      <OnlineRegistrationDialog
         open={isRegistrationOpen}
         onOpenChange={setIsRegistrationOpen}
-        courseName={MASTERCLASS_DETAILS.courseName}
-        variant="online"
-        amount={MASTERCLASS_DETAILS.fee}
         onSuccess={handleRegistrationSuccess}
       />
 

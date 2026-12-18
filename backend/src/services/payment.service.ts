@@ -13,8 +13,10 @@ import { connectToDatabase } from "../db/connect.js";
 import { getStateCode } from "../lib/indian-states.js";
 import { logger } from "../lib/logger.js";
 import { HttpError } from "../lib/http-error.js";
+import { invoiceFileName, isDriveConfigured, uploadInvoiceToDrive } from "../lib/drive.js";
+import { isValidGstin } from "../lib/gstin.js";
 import { sendInvoiceEmail } from "../lib/mailer.js";
-import { upsertPaymentStatusRow } from "../lib/sheets.js";
+import { recordOnlineInvoiceNo, upsertPaymentStatusRow } from "../lib/sheets.js";
 import { isTestPhone } from "../lib/test-phones.js";
 import { nextInvoiceNumber, renderInvoicePdf } from "./invoice.service.js";
 import { CLASS_VARIANTS, toClassVariant, type ClassVariant } from "../db/class-databases.js";
@@ -347,21 +349,20 @@ const appendLog = async (
 // script can properly await it for a payment that resolved to SUCCESS
 // outside the normal flow — e.g. a corrected status where the original
 // fire-and-forget call never got the chance to finish.
-export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: PaymentSummary) => {
-  if (payment.invoiceNo) {
-    return;
-  }
-
-  const Payment = paymentModelFor(toClassVariant(payment.variant));
-
-  // Buyer/billing details live on the Registration record (collected once,
-  // before payment, via the "Tell Us About Yourself" form) rather than on
-  // the Payment document itself — Payment only tracks the transaction.
-  //
-  // payment.mobile is deliberately kept bare 10-digit (for the ICICI gateway
-  // field), while Registration.phone is stored as full "+91..." E.164 —
-  // match on the last 10 digits rather than an exact string so this still
-  // finds the right registration regardless of that formatting difference.
+// The buyer details and PDF for one payment's invoice. Shared by the
+// invoice email and the Drive copy (including a later Drive retry, which
+// renders the same invoice again with its original number and date).
+//
+// Buyer/billing details live on the Registration record (collected once,
+// before payment, via the registration form) rather than on the Payment
+// document itself — Payment only tracks the transaction.
+//
+// payment.mobile is deliberately kept bare national-number (for the ICICI
+// gateway field), while Registration.phone is stored as full "+91..."
+// E.164 — match on the last 10 digits rather than an exact string so this
+// still finds the right registration regardless of that formatting
+// difference.
+const renderInvoiceForPayment = async (payment: PaymentDocument, invoiceNo: string, invoiceDate: Date) => {
   const isOnline = payment.variant === "online";
   const registration = await registrationModelFor(isOnline ? "online" : "offline")
     .findOne({
@@ -370,12 +371,6 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
       variant: payment.variant,
     })
     .sort({ createdAt: -1 });
-
-  // Test numbers get a throwaway invoice number so the real MSB-B2C series
-  // never has gaps from test payments.
-  const invoiceNo = isTestPhone(payment.mobile)
-    ? `TEST-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}`
-    : await nextInvoiceNumber();
 
   // The online masterclass is paid in one go, so its single payment is the
   // full course fee, never an "advance".
@@ -395,10 +390,15 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
   const buyerState = isOverseas
     ? [registration?.state, buyerCountry].filter(Boolean).join(", ")
     : registration?.state || "";
+  const gstin = (registration?.hasGstin && registration.gstin) || "";
+
+  // On the online form the state is optional, while a GSTIN always starts
+  // with its holder's state code — the place of supply for a GST invoice.
+  const gstinStateCode = isOnline && gstin && isValidGstin(gstin) ? gstin.slice(0, 2) : "";
 
   const pdfBuffer = await renderInvoicePdf({
     invoiceNo,
-    invoiceDate: new Date().toISOString(),
+    invoiceDate: invoiceDate.toISOString(),
     name: buyerName,
     address: isOverseas
       ? [registration?.address, registration?.postalCode].filter(Boolean).join(", ")
@@ -407,8 +407,8 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
     state: buyerState,
     stateCode: isOverseas
       ? OVERSEAS_STATE_CODE
-      : (buyerState && getStateCode(buyerState)) || FALLBACK_STATE_CODE,
-    gstin: (registration?.hasGstin && registration.gstin) || "",
+      : gstinStateCode || (buyerState && getStateCode(buyerState)) || FALLBACK_STATE_CODE,
+    gstin,
     pan: registration?.pan || "",
     gstRate: COURSE_GST_RATE,
     items: [
@@ -419,6 +419,54 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
       },
     ],
   });
+
+  // The Drive copy is filed under the student's own name, which the team
+  // searches by; a different name on a GST invoice is added in brackets.
+  const studentName = registration?.name || payment.customerName;
+  const driveName = buyerName && buyerName !== studentName ? `${studentName} (${buyerName})` : studentName;
+
+  return { pdfBuffer, driveName, registration };
+};
+
+// Copies an issued invoice into the Google Drive invoice folder and records
+// the file on the payment. Never throws — a failure is logged and the
+// Drive retry job (uploadMissingInvoicesToDrive) tries again later.
+const copyInvoiceToDrive = async (payment: PaymentDocument, invoiceNo: string, driveName: string, pdf: Buffer) => {
+  if (!isDriveConfigured()) {
+    return;
+  }
+
+  try {
+    const fileId = await uploadInvoiceToDrive(invoiceFileName(driveName, invoiceNo), pdf);
+    await paymentModelFor(toClassVariant(payment.variant)).updateOne(
+      { _id: payment._id },
+      { $set: { invoiceDriveFileId: fileId } },
+    );
+  } catch (error) {
+    logger.error("Failed to copy an invoice to Google Drive — the retry job will try again.", {
+      merchantTxnNo: payment.merchantTxnNo,
+      invoiceNo,
+      message: error instanceof Error ? error.message : "unknown error",
+    });
+  }
+};
+
+export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: PaymentSummary) => {
+  if (payment.invoiceNo) {
+    return;
+  }
+
+  const Payment = paymentModelFor(toClassVariant(payment.variant));
+  const isOnline = payment.variant === "online";
+
+  // Test numbers get a throwaway invoice number so the real MSB-B2C series
+  // never has gaps from test payments.
+  const invoiceNo = isTestPhone(payment.mobile)
+    ? `TEST-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}`
+    : await nextInvoiceNumber();
+
+  const invoiceDate = new Date();
+  const { pdfBuffer, driveName, registration } = await renderInvoiceForPayment(payment, invoiceNo, invoiceDate);
 
   // A remaining balance under a rupee is rounding noise, not a real due
   // amount — treat the course as fully paid rather than emailing someone
@@ -468,7 +516,7 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
 
   await Payment.updateOne(
     { _id: payment._id },
-    { $set: { invoiceNo, invoiceSentAt: new Date() } },
+    { $set: { invoiceNo, invoiceSentAt: invoiceDate } },
   );
 
   if (isOnline) {
@@ -481,7 +529,69 @@ export const issueInvoiceForPayment = async (payment: PaymentDocument, ledger: P
         message: error instanceof Error ? error.message : "unknown error",
       });
     });
+
+    void recordOnlineInvoiceNo({ mobile: payment.mobile, courseName: payment.courseName, invoiceNo });
   }
+
+  // Last, and never throws: a Drive outage must not affect the invoice
+  // that has already been emailed and recorded.
+  await copyInvoiceToDrive(payment, invoiceNo, driveName, pdfBuffer);
+};
+
+// Safety net for the Drive copies: any invoice issued in the last few days
+// whose upload failed (Drive down, folder not shared yet) is rendered again
+// — same number, same date, same buyer details — and uploaded. Run on a
+// timer (see lib/reconcile.ts).
+const DRIVE_RETRY_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export const uploadMissingInvoicesToDrive = async ({ since }: { since?: Date } = {}) => {
+  if (!isDriveConfigured()) {
+    return { checked: 0, uploaded: 0 };
+  }
+
+  await connectToDatabase();
+
+  const after = since ?? new Date(Date.now() - DRIVE_RETRY_LOOKBACK_MS);
+  let checked = 0;
+  let uploaded = 0;
+
+  for (const variant of CLASS_VARIANTS) {
+    const Payment = paymentModelFor(variant);
+    const missing = await Payment.find({
+      invoiceNo: { $nin: [null, ""] },
+      invoiceSentAt: { $gte: after },
+      $or: [{ invoiceDriveFileId: { $exists: false } }, { invoiceDriveFileId: "" }],
+    })
+      .sort({ invoiceSentAt: 1 })
+      .limit(25);
+
+    for (const payment of missing) {
+      checked += 1;
+
+      try {
+        const { pdfBuffer, driveName } = await renderInvoiceForPayment(
+          payment,
+          payment.invoiceNo,
+          payment.invoiceSentAt ?? new Date(),
+        );
+        const fileId = await uploadInvoiceToDrive(invoiceFileName(driveName, payment.invoiceNo), pdfBuffer);
+        await Payment.updateOne({ _id: payment._id }, { $set: { invoiceDriveFileId: fileId } });
+        uploaded += 1;
+      } catch (error) {
+        logger.error("Drive retry: couldn't upload an invoice.", {
+          merchantTxnNo: payment.merchantTxnNo,
+          invoiceNo: payment.invoiceNo,
+          message: error instanceof Error ? error.message : "unknown error",
+        });
+      }
+    }
+  }
+
+  if (checked > 0) {
+    logger.info("Drive retry sweep completed.", { checked, uploaded });
+  }
+
+  return { checked, uploaded };
 };
 
 // Mirrors a payment's progress onto the student's record in the online
@@ -946,6 +1056,12 @@ export const initiatePayment = async (input: InitiatePaymentInput & { userId: st
     variant: input.variant,
   });
   const customerName = registration?.name?.trim() || input.customerName;
+
+  // The online form is the only way in now (no OTP login), and the invoice
+  // is built from it — never take an online course fee without one.
+  if (input.variant === "online" && paymentType === "ADVANCE" && !registration) {
+    throw new HttpError(409, "Please fill in the registration form first.");
+  }
 
   const payment = await Payment.create({
     merchantTxnNo: createMerchantTxnNo(input.variant),

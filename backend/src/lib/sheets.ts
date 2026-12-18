@@ -2,6 +2,7 @@ import { JWT } from "google-auth-library";
 import { GoogleSpreadsheet, type GoogleSpreadsheetRow, type GoogleSpreadsheetWorksheet } from "google-spreadsheet";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 
+import { ONLINE_COURSE_SHEET_TABS } from "../config/courses.js";
 import { env } from "../config/env.js";
 import { logger } from "./logger.js";
 import { isTestPhone } from "./test-phones.js";
@@ -201,6 +202,34 @@ export const ONLINE_SHEET_HEADERS = [
   "UpdatedAt",
 ];
 
+// Each online batch from 3 Jan 2027 on gets a tab of its own (see
+// ONLINE_COURSE_SHEET_TABS in config/courses.ts), laid out for the shorter
+// registration form: the WhatsApp number is the student's contact and key,
+// Country has its own column, and the invoice number is filled in once the
+// invoice is issued.
+export const ONLINE_BATCH_SHEET_HEADERS = [
+  "Timestamp",
+  "Name",
+  "WhatsApp",
+  "Email",
+  "Country",
+  "State",
+  "City",
+  "Instagram",
+  "GSTInvoice",
+  "BillingName",
+  "GSTIN",
+  "BillingAddress",
+  "Course",
+  "Amount",
+  "PaymentStatus",
+  "MerchantTxnNo",
+  "BankTxnID",
+  "InvoiceNo",
+  "PaidAt",
+  "UpdatedAt",
+];
+
 type SheetTarget = {
   sheetId: string;
   tabName: string;
@@ -208,6 +237,12 @@ type SheetTarget = {
   // this and is renamed by hand each cohort — silently creating a blank
   // one there on a typo'd tab name would hide the misconfiguration.
   createWithHeaders?: string[];
+  // The older online tab has no Country column, so the country is folded
+  // into State there ("California, United States").
+  foldCountryIntoState?: boolean;
+  // A tab that belongs to exactly one course holds every registration for
+  // that course, so the periodic sync needn't guess its cohort from dates.
+  singleCourse?: boolean;
 };
 
 const offlineTarget = (): SheetTarget => ({
@@ -215,11 +250,29 @@ const offlineTarget = (): SheetTarget => ({
   tabName: env.googleSheetsTabName,
 });
 
-const onlineTarget = (): SheetTarget => ({
-  sheetId: env.googleSheetsOnlineSheetId,
-  tabName: env.googleSheetsOnlineTabName,
-  createWithHeaders: ONLINE_SHEET_HEADERS,
-});
+// The online tab a course's students go to: its own tab when it has one,
+// otherwise the shared GOOGLE_SHEETS_ONLINE_TAB_NAME tab (earlier batches).
+const onlineTargetFor = (courseName: string): SheetTarget => {
+  const courseTab = ONLINE_COURSE_SHEET_TABS[courseName];
+
+  if (courseTab) {
+    return {
+      sheetId: env.googleSheetsOnlineSheetId,
+      tabName: courseTab,
+      createWithHeaders: ONLINE_BATCH_SHEET_HEADERS,
+      singleCourse: true,
+    };
+  }
+
+  return {
+    sheetId: env.googleSheetsOnlineSheetId,
+    tabName: env.googleSheetsOnlineTabName,
+    createWithHeaders: ONLINE_SHEET_HEADERS,
+    foldCountryIntoState: true,
+  };
+};
+
+const targetKey = (target: SheetTarget) => `${target.sheetId}::${target.tabName}`;
 
 const isConfigured = (target: SheetTarget) =>
   Boolean(env.googleSheetsClientEmail && env.googleSheetsPrivateKey && target.sheetId);
@@ -327,8 +380,14 @@ const runSheetTask = <T>(target: SheetTarget, label: string, task: () => Promise
   return result;
 };
 
+// The newer online tabs have no Phone column — the WhatsApp number is the
+// student's number there.
+const rowPhone = (row: GoogleSpreadsheetRow) => row.get("Phone") || row.get("WhatsApp") || "";
+
 const findRow = (rows: GoogleSpreadsheetRow[], phone: string, courseName: string) =>
-  rows.find((row) => isSamePhone(row.get("Phone") ?? "", phone) && row.get("Course") === courseName);
+  rows.find((row) => isSamePhone(rowPhone(row), phone) && row.get("Course") === courseName);
+
+const hasColumn = (row: GoogleSpreadsheetRow, column: string) => Object.keys(row.toObject()).includes(column);
 
 // Never lets a Sheets outage or misconfiguration break registration/payment
 // processing — every call here is best-effort and swallows its own errors.
@@ -359,7 +418,7 @@ export const appendRegistrationRow = async (row: {
   }
 
   if (row.variant === "online") {
-    await appendOnlineRegistrationRow(row);
+    await appendOnlineRegistrationRow({ ...row, createdAt: new Date(), paymentStatus: "REGISTERED" });
     return;
   }
 
@@ -641,7 +700,11 @@ export type OnlineSheetEntry = {
   whatsappNumber?: string;
   email: string;
   city: string;
+  // The state/region alone; `country` is folded into it only on the older
+  // online tab, which has no Country column.
   state: string;
+  country?: string;
+  invoiceNo?: string;
   instagramHandle?: string;
   experienceMonths?: number | null;
   courseName: string;
@@ -656,14 +719,24 @@ export type OnlineSheetEntry = {
   paidAt?: Date | string | null;
 };
 
-const onlineRowValues = (entry: OnlineSheetEntry) => ({
+const isAbroad = (country?: string) => Boolean(country && country.toLowerCase() !== "india");
+
+// Values for every column any online tab has; a tab simply ignores the
+// columns it doesn't have.
+const onlineRowValues = (entry: OnlineSheetEntry, target: SheetTarget) => ({
   Timestamp: dateCell(entry.createdAt),
   Name: entry.name,
   Phone: phoneCell(entry.phone),
   WhatsApp: phoneCell(entry.whatsappNumber || entry.phone),
   Email: entry.email,
+  Country: entry.country || "",
   City: entry.city,
-  State: entry.state,
+  State:
+    target.foldCountryIntoState && isAbroad(entry.country)
+      ? [entry.state, entry.country].filter(Boolean).join(", ")
+      : entry.state,
+  GSTInvoice: entry.gstin ? "Yes" : "No",
+  InvoiceNo: entry.invoiceNo || "",
   Instagram: entry.instagramHandle || "",
   ExperienceMonths: entry.experienceMonths ?? "",
   Course: entry.courseName,
@@ -679,23 +752,14 @@ const onlineRowValues = (entry: OnlineSheetEntry) => ({
   UpdatedAt: entry.paymentStatus === "REGISTERED" ? "" : dateCell(),
 });
 
-const appendOnlineRegistrationRow = async (row: {
-  name: string;
-  phone: string;
-  whatsappNumber?: string;
-  email: string;
-  city: string;
-  state: string;
-  courseName: string;
-  advanceAmount: number;
-  pan: string;
-  gstin: string;
-  billerName: string;
-  instagramHandle?: string;
-  experienceMonths?: number | null;
-  billingAddress?: string;
-}) => {
-  const target = onlineTarget();
+// Never throws (like every other live sheet write) — the periodic sync
+// adds the row later if every retry here fails.
+export const appendOnlineRegistrationRow = async (entry: OnlineSheetEntry) => {
+  if (isTestPhone(entry.phone)) {
+    return;
+  }
+
+  const target = onlineTargetFor(entry.courseName);
 
   if (!isConfigured(target)) {
     return;
@@ -705,13 +769,25 @@ const appendOnlineRegistrationRow = async (row: {
     await runSheetTask(target, "Appending online registration row", async () => {
       const tab = await getSheet(target);
 
-      // A retry after a timed-out attempt that actually went through must
-      // not add the same person twice.
-      if (findRow(await tab.getRows(), row.phone, row.courseName)) {
+      const existing = findRow(await tab.getRows(), entry.phone, entry.courseName);
+
+      // Filling the form in again refreshes their details on the same row
+      // — never a second row, and never the payment columns.
+      if (existing) {
+        existing.assign({
+          ...pick(
+            onlineRowValues(entry, target),
+            // Timestamp stays the date they first registered.
+            ONLINE_DETAIL_COLUMNS.filter((column) => column !== "Timestamp" && hasColumn(existing, column)),
+          ),
+          UpdatedAt: dateCell(),
+        });
+        keepTextCells(existing);
+        await existing.save();
         return;
       }
 
-      await tab.addRow(onlineRowValues({ ...row, createdAt: new Date(), paymentStatus: "REGISTERED" }));
+      await tab.addRow(onlineRowValues(entry, target));
     });
   } catch (error) {
     logger.error("Failed to append online registration row to Google Sheets.", {
@@ -729,7 +805,7 @@ const upsertOnlinePaymentRow = async (input: {
   advanceAmount?: number;
   advanceStatusText: string;
 }) => {
-  const target = onlineTarget();
+  const target = onlineTargetFor(input.courseName);
 
   if (!isConfigured(target)) {
     return;
@@ -783,6 +859,7 @@ const upsertOnlinePaymentRow = async (input: {
       await tab.addRow({
         Timestamp: now,
         Phone: phoneCell(input.mobile),
+        WhatsApp: phoneCell(input.mobile),
         Course: input.courseName,
         ...fields,
       });
@@ -858,7 +935,8 @@ const syncTab = async <T extends { createdAt: Date | string; name: string; phone
   return runSheetTask(target, `Syncing ${label}`, async () => {
     const tab = await getSheet(target);
     const rows = await tab.getRows();
-    const since = cohortStart(rows);
+    // A one-course tab holds all of that course's students, however early.
+    const since = target.singleCourse ? 0 : cohortStart(rows);
     const result: SheetSyncResult = { added: [], updated: [] };
 
     if (since === null) {
@@ -904,15 +982,21 @@ const syncTab = async <T extends { createdAt: Date | string; name: string; phone
 };
 
 const ONLINE_DETAIL_COLUMNS = [
-  "Timestamp", "Name", "WhatsApp", "Email", "City", "State", "Instagram",
-  "ExperienceMonths", "PAN", "GSTIN", "BillingName", "BillingAddress",
+  "Timestamp", "Name", "WhatsApp", "Email", "Country", "City", "State", "Instagram",
+  "ExperienceMonths", "PAN", "GSTInvoice", "GSTIN", "BillingName", "BillingAddress",
 ];
 
-export const syncOnlineSheet = (entries: OnlineSheetEntry[], dryRun = false) =>
-  syncTab(onlineTarget(), "the online sheet", entries, onlineRowValues, (row, entry) => {
+const syncOnlineTab = (target: SheetTarget, entries: OnlineSheetEntry[], dryRun: boolean) =>
+  syncTab(target, `the online sheet (${target.tabName})`, entries, (entry) => onlineRowValues(entry, target), (row, entry) => {
     // A row with no name was added by a payment update that found no
     // registration row — fill in who it is.
-    const changes: SheetValues = row.get("Name") ? {} : pick(onlineRowValues(entry), ONLINE_DETAIL_COLUMNS);
+    const changes: SheetValues = row.get("Name")
+      ? {}
+      : pick(onlineRowValues(entry, target), ONLINE_DETAIL_COLUMNS.filter((column) => hasColumn(row, column)));
+
+    if (entry.invoiceNo && hasColumn(row, "InvoiceNo") && (row.get("InvoiceNo") ?? "") !== entry.invoiceNo) {
+      changes.InvoiceNo = entry.invoiceNo;
+    }
 
     if ((row.get("PaymentStatus") ?? "") !== entry.paymentStatus) {
       changes.PaymentStatus = entry.paymentStatus;
@@ -938,6 +1022,81 @@ export const syncOnlineSheet = (entries: OnlineSheetEntry[], dryRun = false) =>
 
     return changes;
   }, dryRun);
+
+// Every online student goes to their own course's tab (see onlineTargetFor);
+// each tab is synced on its own, so one failing doesn't stop the others.
+export const syncOnlineSheet = async (entries: OnlineSheetEntry[], dryRun = false) => {
+  const groups = new Map<string, { target: SheetTarget; entries: OnlineSheetEntry[] }>();
+
+  for (const entry of entries) {
+    const target = onlineTargetFor(entry.courseName);
+    const key = targetKey(target);
+    const group = groups.get(key) ?? { target, entries: [] };
+    group.entries.push(entry);
+    groups.set(key, group);
+  }
+
+  const combined: SheetSyncResult = { added: [], updated: [] };
+  let anyConfigured = false;
+
+  for (const { target, entries: tabEntries } of groups.values()) {
+    try {
+      const result = await syncOnlineTab(target, tabEntries, dryRun);
+
+      if (result) {
+        anyConfigured = true;
+        combined.added.push(...result.added);
+        combined.updated.push(...result.updated);
+      }
+    } catch (error) {
+      logger.error("Syncing an online sheet tab failed.", {
+        tabName: target.tabName,
+        message: error instanceof Error ? error.message : "unknown error",
+      });
+    }
+  }
+
+  return anyConfigured ? combined : null;
+};
+
+// Writes the invoice number onto the student's row as soon as it's issued
+// (tabs with an InvoiceNo column only). Best effort — the periodic sync
+// fills it in too.
+export const recordOnlineInvoiceNo = async (input: { mobile: string; courseName: string; invoiceNo: string }) => {
+  if (isTestPhone(input.mobile)) {
+    return;
+  }
+
+  const target = onlineTargetFor(input.courseName);
+
+  if (!isConfigured(target)) {
+    return;
+  }
+
+  try {
+    await runSheetTask(target, "Recording invoice number", async () => {
+      const tab = await getSheet(target);
+
+      if (!tab.headerValues.includes("InvoiceNo")) {
+        return;
+      }
+
+      const row = findRow(await tab.getRows(), input.mobile, input.courseName);
+
+      if (!row || row.get("InvoiceNo") === input.invoiceNo) {
+        return;
+      }
+
+      row.set("InvoiceNo", input.invoiceNo);
+      keepTextCells(row);
+      await row.save();
+    });
+  } catch (error) {
+    logger.error("Failed to record the invoice number in Google Sheets.", {
+      message: error instanceof Error ? error.message : "unknown error",
+    });
+  }
+};
 
 // A brand-new interest tab (a new season, or the first sign-up's own write
 // failed) has no rows to date it by, so it only takes sign-ups this recent.

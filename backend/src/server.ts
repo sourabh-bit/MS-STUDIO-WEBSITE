@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { env } from "./config/env.js";
 import { connectToDatabase } from "./db/connect.js";
 import { logger } from "./lib/logger.js";
-import { startReconciliationScheduler, startSheetSyncScheduler } from "./lib/reconcile.js";
+import { startInvoiceDriveScheduler, startReconciliationScheduler, startSheetSyncScheduler } from "./lib/reconcile.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { paymentCallbackRouter, paymentRouter } from "./routes/payment.routes.js";
 import { interestRouter } from "./routes/interest.routes.js";
@@ -130,6 +130,7 @@ app.listen(env.port, () => {
   }
   startReconciliationScheduler();
   startSheetSyncScheduler();
+  startInvoiceDriveScheduler();
   backfillPaymentTypes().catch((error) => {
     logger.error("Failed to backfill legacy payment types.", {
       message: error instanceof Error ? error.message : "unknown error",

@@ -19,7 +19,7 @@ import type { PaymentSummaryResponse } from "@/types/payment";
 
 const MasterclassCheckout = () => {
   const navigate = useNavigate();
-  const { requireAuth } = useAuth();
+  const { user, requireAuth } = useAuth();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const paymentDetails = getMasterclassPaymentDetails(searchParams);
@@ -128,16 +128,36 @@ const MasterclassCheckout = () => {
 
       window.location.href = result.redirectUrl;
     } catch (error) {
+      const message = error instanceof Error ? error.message : undefined;
+
+      // Online: no registration on file for this number yet (e.g. a
+      // checkout link opened on another device) — back to the form.
+      if (!isOffline && message && /registration form/i.test(message)) {
+        goToOnlineRegistration();
+        return;
+      }
+
       toast({
         title: "Couldn't start your payment",
-        description: error instanceof Error ? error.message : undefined,
+        description: message,
         variant: "destructive",
       });
       setIsSubmitting(false);
     }
   };
 
-  const handlePayClick = () => requireAuth(handlePayNow, paymentDetails.variant);
+  // The online masterclass has no OTP login — the registration form is what
+  // signs a student in. Without it on this device, they fill it in first.
+  const goToOnlineRegistration = () => navigate("/classes?type=online&register=1");
+
+  const handlePayClick = () => {
+    if (!isOffline && !user) {
+      goToOnlineRegistration();
+      return;
+    }
+
+    requireAuth(handlePayNow, paymentDetails.variant);
+  };
 
   const remainingAmount = summary?.secondInstallment.remainingAmount ?? 0;
   const minAmount = summary?.secondInstallment.minAmount ?? 0;
@@ -540,6 +560,16 @@ const MasterclassCheckout = () => {
                         <Lock className="h-3 w-3" />
                         100% secure checkout {"•"} Limited seats available
                       </p>
+
+                      {!isOffline && user && (
+                        <button
+                          type="button"
+                          onClick={goToOnlineRegistration}
+                          className="mx-auto block font-sans text-xs text-dusty-rose underline underline-offset-4 hover:text-primary"
+                        >
+                          Edit your details
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>

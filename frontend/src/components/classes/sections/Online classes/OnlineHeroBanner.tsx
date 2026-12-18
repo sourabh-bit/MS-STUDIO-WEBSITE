@@ -54,6 +54,12 @@ const OnlineHeroBanner = ({ onOpenCheckout, isEnrolled, isBusy }: OnlineCtaProps
             Online Masterclass
           </h1>
 
+          {/* Class date in the logo's script font. Allura has no bold weight,
+              so a hairline stroke in the same colour gives it the weight. */}
+          <p className="mt-2 font-script text-[34px] font-bold leading-none text-dusty-rose [-webkit-text-stroke:0.6px_currentColor] sm:text-4xl md:mt-3 md:text-5xl lg:text-6xl">
+            3 January 2027
+          </p>
+
           <div className="mx-auto mt-4 w-24 md:mt-8 md:w-32">
             <div className="divider-elegant" />
           </div>
