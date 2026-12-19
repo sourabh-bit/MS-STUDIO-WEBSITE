@@ -45,7 +45,7 @@ const PrivacyPolicy = () => {
 
           <p>
             You have the right to access, modify, or delete your personal information at any time.
-            Please email us at <strong>hello@meeramakeupstudio.com</strong>.
+            Please email us at <strong>Meerasakhranibeauty@gmail.com</strong>.
           </p>
 
           <p className="italic text-center text-foreground/70">

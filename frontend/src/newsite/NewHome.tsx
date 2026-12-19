@@ -4,7 +4,7 @@ import "./newsite.css";
 import { LangProvider, useLang } from "./lang";
 import { IMG } from "./images";
 import { CountUp, useHashScroll, useReveal, wa } from "./helpers";
-import { BridalModal, Footer, Header, RegBar, VideoModal, type Actions } from "./Chrome";
+import { BridalModal, Footer, Header, OFFLINE_CLASS_PATH, RegBar, VideoModal, type Actions } from "./Chrome";
 import { Gallery, Reels } from "./Widgets";
 import { useClassRegistration } from "./useClassRegistration";
 import portrait from "@/assets/newsite/meera-portrait.webp";
@@ -144,7 +144,7 @@ const NewHomeInner = () => {
                       <b className="small">{t("off.fee")}</b>
                     </div>
                     <div className="btns">
-                      <a href="#offline" className="btn btn-ghost">{t("cta.details")}</a>
+                      <Link to={OFFLINE_CLASS_PATH} className="btn btn-ghost">{t("cta.details")}</Link>
                       <button className="btn btn-gold" onClick={(e) => { e.preventDefault(); act.offline(); }}>{t("cta.regOffline")}</button>
                     </div>
                   </div>

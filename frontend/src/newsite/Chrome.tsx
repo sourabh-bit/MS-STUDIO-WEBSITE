@@ -4,7 +4,12 @@ import { WHATSAPP_NUMBERS, whatsappUrl } from "@/lib/contact";
 import { useLang } from "./lang";
 import { STORY_VIDEO, useEscape, useLockScroll } from "./helpers";
 
-export type Page = "home" | "online";
+/* "site": the main site's other pages (about, contact, checkout, …) */
+export type Page = "home" | "online" | "offline" | "site";
+
+/* The full offline class page (all its details, with its own enrol and
+   payment flow) inside the new header and footer. */
+export const OFFLINE_CLASS_PATH = "/offline-class";
 export type Actions = { online: () => void; offline: () => void; video: () => void; bridal: () => void };
 
 /* A nav/footer link: an in-page anchor on the home page, a route elsewhere */
@@ -24,7 +29,7 @@ const NavLink = ({ page, to, className, children, onClick, current }: {
 
 const NAV: [string, string][] = [
   ["/online-class", "nav.online"],
-  ["#offline", "nav.offline"],
+  [OFFLINE_CLASS_PATH, "nav.offline"],
   ["#about", "nav.about"],
   ["#gallery", "nav.gallery"],
   ["#reviews", "nav.reviews"],
@@ -37,7 +42,9 @@ export const Header = ({ page, act }: { page: Page; act: Actions }) => {
   const { t, ui, lang, toggle } = useLang();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(page === "online" ? "/online-class" : "");
+  const [active, setActive] = useState(
+    page === "online" ? "/online-class" : page === "offline" ? OFFLINE_CLASS_PATH : "",
+  );
   const linksRef = useRef<HTMLElement>(null);
   const burgerRef = useRef<HTMLButtonElement>(null);
 
@@ -130,7 +137,7 @@ export const Header = ({ page, act }: { page: Page; act: Actions }) => {
             {NAV.map(([to, key]) => (
               <NavLink key={key} page={page} to={to} onClick={close}
                 className={active === to ? "active" : undefined}
-                current={page === "online" && to === "/online-class"}>
+                current={(page === "online" && to === "/online-class") || (page === "offline" && to === OFFLINE_CLASS_PATH)}>
                 {t(key)}
               </NavLink>
             ))}
@@ -138,10 +145,13 @@ export const Header = ({ page, act }: { page: Page; act: Actions }) => {
           </nav>
           <div className="nav-r">
             <button className="btn btn-gold nav-cta" onClick={join}>{t("nav.join")}</button>
-            <button className="lang" aria-label={ui("lang.aria")} onClick={toggle}>
-              <span className="lang-ico" aria-hidden="true">{lang === "hi" ? "A" : "अ"}</span>
-              <span>{ui("lang.btn")}</span>
-            </button>
+            {/* Only pages that have a Hindi version offer the switch */}
+            {(page === "home" || page === "online") && (
+              <button className="lang" aria-label={ui("lang.aria")} onClick={toggle}>
+                <span className="lang-ico" aria-hidden="true">{lang === "hi" ? "A" : "अ"}</span>
+                <span>{ui("lang.btn")}</span>
+              </button>
+            )}
             <button
               ref={burgerRef}
               className="burger"
@@ -172,7 +182,7 @@ export const Footer = ({ page }: { page: Page }) => {
         <div>
           <h4>{t("ft.classes")}</h4>
           {L("/online-class", "nav.online")}
-          {L("#offline", "nav.offline")}
+          {L(OFFLINE_CLASS_PATH, "nav.offline")}
           {L("#faq", "ft.faq")}
         </div>
         <div>

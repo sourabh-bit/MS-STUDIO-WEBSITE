@@ -9,6 +9,10 @@ import { ReviewsMarquee } from "./Widgets";
 import { useClassRegistration } from "./useClassRegistration";
 import portrait from "@/assets/newsite/meera-portrait.webp";
 
+/* Hero clip: a 1080×1920 web cut of "online class hero vid.MP4" (4K
+   original), portrait so it stays sharp in the tall hero frame on phones. */
+const HERO_VIDEO = { src: "/assets/classes/online-hero.mp4", poster: "/assets/classes/online-hero.jpg" };
+
 /* Keeps the tab title and description in the visitor's language, and puts
    the site's own back when leaving this page. */
 const usePageMeta = (title: string, description: string) => {
@@ -31,6 +35,8 @@ const NewOnlineClassInner = () => {
   const reg = useClassRegistration();
   const [video, setVideo] = useState(false);
   const [bridal, setBridal] = useState(false);
+  // Hero clip loops silently; falls back to the photo if it can't load
+  const [heroVideo, setHeroVideo] = useState(true);
   const act: Actions = {
     online: reg.openOnline,
     offline: reg.openOffline,
@@ -48,7 +54,21 @@ const NewOnlineClassInner = () => {
       <main id="top">
         <section className="hero">
           <div className="hero-photo">
-            <img src={IMG.onlineHero} alt="Meera Sakhrani teaching the online makeup masterclass" />
+            {heroVideo ? (
+              <video
+                src={HERO_VIDEO.src}
+                poster={HERO_VIDEO.poster}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                aria-label="Meera Sakhrani teaching the online makeup masterclass"
+                onError={() => setHeroVideo(false)}
+              />
+            ) : (
+              <img src={IMG.onlineHero} alt="Meera Sakhrani teaching the online makeup masterclass" />
+            )}
           </div>
           <div className="hero-copy">
             <Link to="/#classes" className="back">{t("ol.back")}</Link>

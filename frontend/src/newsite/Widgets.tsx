@@ -173,10 +173,17 @@ export const Reels = () => {
    hand; press and hold to pause; letting go resumes ----------
    SAMPLE text from the concept design: replace with real online-class
    student reviews before going live. */
-const REVIEWS = [
-  { name: "Ritika M.", city: "Pune", text: "The dusky-skin base technique alone was worth the fees. My clients noticed the difference." },
-  { name: "Simran K.", city: "Delhi", text: "Meera ma'am taught Instagram and ads too. My page grew from 800 to 12K followers." },
-  { name: "Priya S.", city: "Jaipur", text: "I came as a beginner. Within a month of the class I had my first portfolio and three bridal bookings." },
+/* Real reviews: students' own Instagram stories after Meera's online class
+   (lightly tidied for reading; meaning and voice kept). `ig` is their handle. */
+const REVIEWS: { name: string; ig: string; text: string; role?: "core" }[] = [
+  { name: "Alyssa Mendonsa", ig: "alyssamendonsamakeupartistry", text: "Such a detailed and informative online bridal makeup class, and an amazing transformation. Thank you for giving it your all in spite of the technical issues, and for sharing so much so selflessly. It was worth it." },
+  { name: "Dolly's Makeup & Hair", ig: "dollysmakeupandhair", text: "Love the look Meera created. She taught very intensely and so clearly. Loved the way she created two different looks." },
+  { name: "Apurva Mohan", ig: "mua_apurvamohan", text: "That is some heavyweight artistry. Thank you, Meera, for all the knowledge." },
+  { name: "Vidushi Rishi", ig: "vidushirishimakeup", text: "One should never stop learning! Learnt from the best. Thank you for teaching this super glowy glam." },
+  { name: "Makeup by Vikas", ig: "makeupbyvikas", text: "Learn from the best. Good teachers aren't always the ones with fancy degrees. They are the ones with a big heart and a burning desire to make the world a better place, one student at a time. Thank you." },
+  { name: "Vijal Suthar", ig: "vijalsuthar_artistry", text: "Learnt from the best. Thank you so much for the very informative tips and techniques." },
+  { name: "Simran Gambhir", ig: "blissfulmagic_by_simrangambhir", text: "Finally got the opportunity to learn from the best, and everyone's inspiration, Meera Sakhrani." },
+  { name: "Preshita Bafna", ig: "preshita_bafna_themakeupartist", role: "core", text: "So thankful to be part of Meera's core team, assisting while the legend does her magic. So proud to be upgraded with new skills and the future of bridal makeup." },
 ];
 const SPEED = 38; // px per second
 const RESUME_AFTER = 900; // ms of quiet after a hand scroll
@@ -288,7 +295,7 @@ export const ReviewsMarquee = () => {
               <blockquote>{r.text}</blockquote>
               <figcaption className="who">
                 <span className="av" aria-hidden="true">{r.name[0]}</span>
-                <span><b>{r.name}</b><small><span>{t("orev.role")}</span> · {r.city}</small></span>
+                <span className="rv-who"><b>{r.name}</b><small>{t(r.role === "core" ? "orev.core" : "orev.role")}</small><small className="rv-ig">@{r.ig}</small></span>
               </figcaption>
             </figure>
           )),

@@ -86,7 +86,7 @@ const RefundAndCancellationPolicy = () => {
             </p>
 
             <div className="space-y-2">
-              <p>hello@meeramakeupstudio.com</p>
+              <p>Meerasakhranibeauty@gmail.com</p>
               <p>+91 84482 29694 (Booking)</p>
             </div>
           </section>

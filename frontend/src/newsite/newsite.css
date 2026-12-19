@@ -38,6 +38,8 @@
   --script:Allura,cursive;
 }
 .ns *{box-sizing:border-box;margin:0;padding:0}
+/* Header-only wrapper (offline page): no box of its own, so the nav stays sticky down the page */
+.ns.ns-chrome{display:contents}
 html:has(.ns){scroll-behavior:smooth;scroll-padding-top:90px}
 .ns{font-family:var(--sans);font-weight:400;background:var(--bg);color:var(--ink);line-height:1.7;letter-spacing:.01em;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 .ns img{display:block;width:100%;height:100%;object-fit:cover}
@@ -106,6 +108,7 @@ html:has(.ns){scroll-behavior:smooth;scroll-padding-top:90px}
 .ns .hero{display:grid;grid-template-columns:1.05fr 1fr;min-height:calc(100vh - 114px);background:#fff}
 .ns .hero-photo{position:relative;overflow:hidden;min-height:520px;border-radius:0 220px 220px 0}
 .ns .hero-photo img{object-position:center 20%;animation:ns-zoom 14s ease-out both}
+.ns .hero-photo video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 @keyframes ns-zoom{from{transform:scale(1.08)}to{transform:scale(1)}}
 .ns .hero-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(40,18,26,.72) 0%,rgba(40,18,26,.28) 30%,transparent 48%),linear-gradient(180deg,rgba(40,18,26,.32) 0%,transparent 22%);pointer-events:none}
 /* the photo has a thin dark edge: push it outside the frame */
@@ -643,6 +646,9 @@ html.ns-menu-open .ns .links{touch-action:pan-y}
 .ns .rv{flex:0 0 340px;margin:0;min-height:230px}
 .ns .rv blockquote{font-size:15.5px;line-height:1.65}
 .ns .rv .who small{white-space:nowrap}
+.ns .rv{max-width:340px}
+.ns .rv .rv-who{min-width:0;display:flex;flex-direction:column}
+.ns .rv .rv-ig{overflow:hidden;text-overflow:ellipsis;opacity:.75}
 .ns .back{align-self:flex-start;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--primary-d);opacity:.8;transition:.3s}
 .ns .back:hover{opacity:1;transform:translateX(-3px)}
 .ns[data-lang=hi] .back{letter-spacing:.02em;text-transform:none;font-size:13px}

@@ -10,10 +10,9 @@ import StagingBanner from "@/components/StagingBanner";
 import Layout from "./pages/Layout";
 import NewHome from "./newsite/NewHome";
 import NewOnlineClass from "./newsite/NewOnlineClass";
-import About from "./pages/About";
+import NewOfflineClass from "./newsite/NewOfflineClass";
 import Portfolio from "./pages/Portfolio";
 import Testimonials from "./pages/Testimonials";
-import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
 import TermsAndConditions from "./pages/TermsAndConditions";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -42,15 +41,17 @@ const App = () => (
   <ScrollToTop />
 
   <Routes>
-    {/* New home and online class pages bring their own header and footer */}
+    {/* New home and class pages bring their own header and footer */}
     <Route path="/" element={<NewHome />} />
     <Route path="/online-class" element={<NewOnlineClass />} />
+    <Route path="/offline-class" element={<NewOfflineClass />} />
+    {/* About and Contact are sections of the new home page now */}
+    <Route path="/about" element={<Navigate to="/#about" replace />} />
+    <Route path="/contact" element={<Navigate to="/#contact" replace />} />
 
     <Route element={<Layout />}>
-      <Route path="/about" element={<About />} />
       <Route path="/portfolio" element={<Portfolio />} />
       <Route path="/testimonials" element={<Testimonials />} />
-      <Route path="/contact" element={<Contact />} />
       <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
       <Route path="/privacy-policy" element={<PrivacyPolicy />} />
       <Route path="/refund-and-cancellation-policy" element={<RefundAndCancellationPolicy />} />

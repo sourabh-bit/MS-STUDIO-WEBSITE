@@ -21,7 +21,10 @@ import type { AuthUser } from "@/types/auth";
  * the same forms, checks and checkout as the Online / Offline class pages
  * (components/classes/OnlineClasses.tsx and OfflineClasses.tsx).
  */
-export const useClassRegistration = () => {
+/* handleRegisterLink: open the online form for a ?register=1 link. Only the
+   online / home pages do; the shared layout (about, checkout, …) must leave
+   the link alone so it reaches the online page. */
+export const useClassRegistration = ({ handleRegisterLink = true }: { handleRegisterLink?: boolean } = {}) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, handleAuthenticated, requireAuth } = useAuth();
@@ -109,7 +112,7 @@ export const useClassRegistration = () => {
   // The checkout page sends people back with ?register=1 when they arrive
   // there without having filled in the online form on this device.
   useEffect(() => {
-    if (searchParams.get("register") !== "1") return;
+    if (!handleRegisterLink || searchParams.get("register") !== "1") return;
     const next = new URLSearchParams(searchParams);
     next.delete("register");
     setSearchParams(next, { replace: true });

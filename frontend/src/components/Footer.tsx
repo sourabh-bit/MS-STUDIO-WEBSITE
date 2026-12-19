@@ -59,8 +59,8 @@ const Footer = () => {
           <div className="col-span-2 min-w-0 space-y-3 md:col-span-1">
             <h4 className="font-display text-lg text-foreground">Connect</h4>
             <div className="flex flex-col space-y-2">
-              <a href="mailto:hello@meeramakeupstudio.com" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition">
-                <Mail size={16} className="shrink-0" /> <span className="min-w-0 break-all">hello@meeramakeupstudio.com</span>
+              <a href="mailto:Meerasakhranibeauty@gmail.com" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition">
+                <Mail size={16} className="shrink-0" /> <span className="min-w-0 break-all">Meerasakhranibeauty@gmail.com</span>
               </a>
               <a href={whatsappUrl(WHATSAPP_NUMBERS.booking)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition">
                 <WhatsAppIcon className="h-4 w-4 shrink-0" /> WhatsApp · Bookings

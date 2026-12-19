@@ -26,16 +26,19 @@ const readSaved = (): Lang => {
   }
 };
 
-export const LangProvider = ({ children }: { children: ReactNode }) => {
-  const [lang, setLang] = useState<Lang>(readSaved);
+/* englishOnly: pages whose content has no Hindi version show the header in
+   English too (and leave the visitor's saved choice alone). */
+export const LangProvider = ({ children, englishOnly = false }: { children: ReactNode; englishOnly?: boolean }) => {
+  const [lang, setLang] = useState<Lang>(() => (englishOnly ? "en" : readSaved()));
 
   useEffect(() => {
+    if (englishOnly) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, lang);
     } catch {
       // Private mode: the choice just isn't remembered.
     }
-  }, [lang]);
+  }, [lang, englishOnly]);
 
   // Hindi pages are marked as Hindi for screen readers and fonts; the rest
   // of the site never changes language, so put it back on the way out.
