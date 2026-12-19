@@ -8,7 +8,8 @@ import LoginModal from "@/components/auth/LoginModal";
 import DevToolbar from "@/components/auth/DevToolbar";
 import StagingBanner from "@/components/StagingBanner";
 import Layout from "./pages/Layout";
-import Home from "./pages/Home";
+import NewHome from "./newsite/NewHome";
+import NewOnlineClass from "./newsite/NewOnlineClass";
 import About from "./pages/About";
 import Portfolio from "./pages/Portfolio";
 import Testimonials from "./pages/Testimonials";
@@ -41,8 +42,11 @@ const App = () => (
   <ScrollToTop />
 
   <Routes>
+    {/* New home and online class pages bring their own header and footer */}
+    <Route path="/" element={<NewHome />} />
+    <Route path="/online-class" element={<NewOnlineClass />} />
+
     <Route element={<Layout />}>
-      <Route path="/" element={<Home />} />
       <Route path="/about" element={<About />} />
       <Route path="/portfolio" element={<Portfolio />} />
       <Route path="/testimonials" element={<Testimonials />} />

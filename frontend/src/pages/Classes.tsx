@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { MapPin, Video } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import OfflineClasses from "@/components/classes/OfflineClasses";
@@ -10,6 +10,15 @@ const Classes = () => {
   // payment or login returns to the class the visitor was looking at.
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("type") === "online" ? "online" : "offline";
+
+  // The online class has its own page now; old links (and the checkout's
+  // "back" / ?register=1) land there with their other parameters kept.
+  if (activeTab === "online") {
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("type");
+    const query = rest.toString();
+    return <Navigate to={`/online-class${query ? `?${query}` : ""}`} replace />;
+  }
 
   const setActiveTab = (tab: string) => {
     const next = new URLSearchParams(searchParams);
