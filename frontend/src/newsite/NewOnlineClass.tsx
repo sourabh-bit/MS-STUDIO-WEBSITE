@@ -160,8 +160,16 @@ const NewOnlineClassInner = () => {
                 <p>{t("ond.p3")}</p>
               </div>
             </div>
-            <h3 className="sub-h reveal">{t("ond.takeH")}</h3>
-            <ul className="who-list bonus-list take-list reveal">
+            <div className="take-box reveal">
+            <div className="take-head">
+              <span className="script">{t("ond.takeS")}</span>
+              <h3 className="sub-h">{t("ond.takeH")}</h3>
+            </div>
+            <p className="take-worth">
+              <b>{t("ond.worth")}</b>
+              <span>{t("ond.worthFor")}</span>
+            </p>
+            <ul className="who-list bonus-list take-list">
               <li>
                 <i aria-hidden="true">
                   {"✓"}
@@ -217,6 +225,17 @@ const NewOnlineClassInner = () => {
                 </span>
               </li>
             </ul>
+            <div className="take-cert">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="9" r="5.5" />
+                <path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5M10 9l1.5 1.5L14.2 7.8" />
+              </svg>
+              <div>
+                <b>{t("ond.certH")}</b>
+                <span>{t("ond.cert")}</span>
+              </div>
+            </div>
+            </div>
             <div className="two reveal" style={{ marginTop: "40px" }}>
               <div className="card">
                 <h3>{t("ond.flowH")}</h3>

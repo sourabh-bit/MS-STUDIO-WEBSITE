@@ -317,8 +317,41 @@ const loadSheet = async (target: SheetTarget) => {
 // an already-running server into the wrong column.
 const getSheet = async (target: SheetTarget) => {
   const tab = await getCachedSheet(target);
-  await tab.loadHeaderRow();
+  await ensureHeaderRow(tab, target);
   return tab;
+};
+
+// Real incident (29 Dec 2026): a student's row ended up on top of the
+// header row, so every write read "Zoha fatima" etc. as column names. A
+// header row that has none of the expected names gets a fresh header row
+// inserted above it — nothing is overwritten, the displaced row is kept.
+// A header row that only lost key columns stops the write instead of
+// writing values into the wrong columns (the sync catches up once fixed).
+export const ensureHeaderRow = async (tab: GoogleSpreadsheetWorksheet, target: SheetTarget) => {
+  const expected = target.createWithHeaders;
+  const firstRow = async () =>
+    (((await tab.getCellsInRange("A1:ZZ1")) as string[][] | undefined)?.[0] ?? []).map((value) => String(value).trim());
+
+  if (expected?.length) {
+    const current = await firstRow();
+    const known = current.filter((value) => expected.includes(value));
+
+    if (known.length === 0) {
+      logger.error(`Header row of "${target.tabName}" was missing — inserting it again above row 1.`, {
+        firstCells: current.slice(0, 3),
+      });
+      await tab.insertDimension("ROWS", { startIndex: 0, endIndex: 1 }, false);
+      await tab.setHeaderRow(expected);
+    } else {
+      const missing = ["Course", "PaymentStatus"].filter((key) => expected.includes(key) && !current.includes(key));
+      if (!current.includes("WhatsApp") && !current.includes("Phone")) missing.push("WhatsApp/Phone");
+      if (missing.length > 0) {
+        throw new Error(`Header row of "${target.tabName}" is missing ${missing.join(", ")} — not writing.`);
+      }
+    }
+  }
+
+  await tab.loadHeaderRow();
 };
 
 const getCachedSheet = (target: SheetTarget) => {
@@ -384,8 +417,33 @@ const runSheetTask = <T>(target: SheetTarget, label: string, task: () => Promise
 // student's number there.
 const rowPhone = (row: GoogleSpreadsheetRow) => row.get("Phone") || row.get("WhatsApp") || "";
 
-const findRow = (rows: GoogleSpreadsheetRow[], phone: string, courseName: string) =>
-  rows.find((row) => isSamePhone(rowPhone(row), phone) && row.get("Course") === courseName);
+// Several rows can match a bare national number (a "+91-9823139899" row and
+// the student's real "+977-9823139899" row). Prefer the exact number, then a
+// row that has the student's name over a blank one a payment update left.
+export const findRow = (rows: GoogleSpreadsheetRow[], phone: string, courseName: string) => {
+  const matches = rows.filter((row) => isSamePhone(rowPhone(row), phone) && row.get("Course") === courseName);
+  if (matches.length <= 1) return matches[0];
+  const digits = phoneDigits(phone);
+  const score = (row: GoogleSpreadsheetRow) =>
+    (phoneDigits(rowPhone(row)) === digits ? 2 : 0) + (row.get("Name") ? 1 : 0);
+  return matches.reduce((best, row) => (score(row) > score(best) ? row : best));
+};
+
+// The national part of a full number ("+977-9823139899" → "9823139899").
+const nationalDigits = (value: string) => {
+  const digits = phoneDigits(value);
+  const parsed = digits ? parsePhoneNumberFromString(`+${digits}`) : undefined;
+  return parsed?.isValid() ? String(parsed.nationalNumber) : digits.slice(-10);
+};
+
+// A nameless row a payment update added for this student before their
+// registration row reached the sheet — possibly under a wrong country code.
+export const findNamelessRow = (rows: GoogleSpreadsheetRow[], phone: string, courseName: string) => {
+  const national = nationalDigits(phone);
+  return national.length >= 7
+    ? rows.find((row) => !row.get("Name") && row.get("Course") === courseName && phoneDigits(rowPhone(row)).endsWith(national))
+    : undefined;
+};
 
 const hasColumn = (row: GoogleSpreadsheetRow, column: string) => Object.keys(row.toObject()).includes(column);
 
@@ -627,6 +685,8 @@ export const upsertPaymentStatusRow = async (input: {
   secondInstallmentTotal: number;
   secondInstallmentPaid: number;
   secondInstallmentRemaining: number;
+  /** Online only: the student's full number with country code. */
+  fullPhone?: string;
 }) => {
   if (isTestPhone(input.mobile)) {
     return;
@@ -804,8 +864,11 @@ const upsertOnlinePaymentRow = async (input: {
   advanceMerchantTxnNo?: string;
   advanceAmount?: number;
   advanceStatusText: string;
+  /** The student's full number with country code, from their registration. */
+  fullPhone?: string;
 }) => {
   const target = onlineTargetFor(input.courseName);
+  const phone = input.fullPhone || input.mobile;
 
   if (!isConfigured(target)) {
     return;
@@ -814,7 +877,7 @@ const upsertOnlinePaymentRow = async (input: {
   try {
     await runSheetTask(target, "Updating online payment status row", async () => {
       const tab = await getSheet(target);
-      const match = findRow(await tab.getRows(), input.mobile, input.courseName);
+      const match = findRow(await tab.getRows(), phone, input.courseName);
 
       const now = dateCell();
       const isPaid = input.advanceStatusText === "PAID";
@@ -856,10 +919,14 @@ const upsertOnlinePaymentRow = async (input: {
       // Payment arrived without a registration row (shouldn't happen — the
       // registration form is required first). Keep the update rather than
       // dropping it, so nothing paid is ever missing from the sheet.
+      // Without the full number a bare national number would be read as
+      // Indian ("+91-…") — write the digits as they are instead; the sync
+      // fills in the right number and details from the registration.
+      const phoneValue = input.fullPhone ? phoneCell(input.fullPhone) : asPlainText(input.mobile);
       await tab.addRow({
         Timestamp: now,
-        Phone: phoneCell(input.mobile),
-        WhatsApp: phoneCell(input.mobile),
+        Phone: phoneValue,
+        WhatsApp: phoneValue,
         Course: input.courseName,
         ...fields,
       });
@@ -951,7 +1018,7 @@ const syncTab = async <T extends { createdAt: Date | string; name: string; phone
         continue;
       }
 
-      const row = findRow(rows, entry.phone, entry.courseName);
+      const row = findRow(rows, entry.phone, entry.courseName) ?? findNamelessRow(rows, entry.phone, entry.courseName);
 
       if (!row) {
         result.added.push(studentLabel(entry.name, entry.phone));

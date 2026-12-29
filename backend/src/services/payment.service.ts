@@ -689,9 +689,23 @@ const applyStatus = async (
     const advanceStatusText =
       ledger.advance.status === "PAID" ? "PAID" : updatedPaymentType === "ADVANCE" ? status : "UNPAID";
 
+    // Payments keep only the national number; the online sheet's rows hold
+    // the full one ("+977-…"), so look it up from the registration.
+    const fullPhone =
+      updated.variant === "online"
+        ? await OnlineRegistration.findOne(
+            { phone: new RegExp(`${lastTenDigits(updated.mobile)}$`), courseName: updated.courseName },
+            { phone: 1 },
+          )
+            .lean<{ phone?: string } | null>()
+            .then((registration) => registration?.phone || undefined)
+            .catch(() => undefined)
+        : undefined;
+
     // Not awaited: with its retries a failing sheet write can take a
     // minute, and the student shouldn't wait on it. It never throws.
     void upsertPaymentStatusRow({
+      fullPhone,
       mobile: updated.mobile,
       courseName: updated.courseName,
       variant: updated.variant === "online" ? "online" : "offline",
