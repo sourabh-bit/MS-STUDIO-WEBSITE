@@ -46,10 +46,32 @@ type RegistrationRecord = {
 const onlineEntries = async (): Promise<OnlineSheetEntry[]> => {
   const registrations = await OnlineRegistration.find({}).sort({ createdAt: 1 }).lean<RegistrationRecord[]>();
 
-  return registrations.map((registration) => {
+  // Real incident: a student registered as +1 (Canada), then again as +91
+  // (India) with the same digits, and paid on the second. Payments carry only
+  // the national number, so the paid status landed on one registration and
+  // the other stayed REGISTERED — and the two kept overwriting one sheet row.
+  // An unpaid registration whose national number has a paid one on the same
+  // course is that student's duplicate: leave it out, and let the paid one
+  // use its row.
+  const nationalKey = (registration: RegistrationRecord) =>
+    `${registration.courseName}::${String(registration.phone).replace(/\D/g, "").slice(-10)}`;
+  const paidByKey = new Map<string, RegistrationRecord>();
+  for (const registration of registrations) {
+    if (registration.paymentStatus === "PAID") paidByKey.set(nationalKey(registration), registration);
+  }
+  const altPhones = new Map<RegistrationRecord, string[]>();
+  const kept = registrations.filter((registration) => {
+    const paid = paidByKey.get(nationalKey(registration));
+    if (!paid || paid === registration || registration.paymentStatus === "PAID") return true;
+    altPhones.set(paid, [...(altPhones.get(paid) ?? []), registration.phone]);
+    return false;
+  });
+
+  return kept.map((registration) => {
     const isPaid = registration.paymentStatus === "PAID";
 
     return {
+      altPhones: altPhones.get(registration),
       createdAt: registration.createdAt,
       name: registration.name,
       phone: registration.phone,

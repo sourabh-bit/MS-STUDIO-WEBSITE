@@ -76,7 +76,12 @@ const isSamePhone = (left: string, right: string) => {
   const b = phoneDigits(right);
   const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
 
-  return shorter.length >= 7 && longer.endsWith(shorter);
+  if (shorter.length < 7) return false;
+  if (shorter === longer) return true;
+  // Only a bare national number (as payments store it, ≤ 10 digits) may
+  // match the end of a full one. Two full numbers must be equal: "1-647…"
+  // (Canada) is the tail of "91-647…" (India) and once matched both.
+  return shorter.length <= 10 && longer.endsWith(shorter);
 };
 
 // Forces Sheets to store this as plain text instead of auto-detecting an
@@ -754,6 +759,9 @@ export const upsertPaymentStatusRow = async (input: {
 // One online student as the sheet shows them — what a live registration
 // writes and what the periodic sync rebuilds from the database.
 export type OnlineSheetEntry = {
+  /** The same student's other (unpaid) registrations' numbers — their row
+      is this paid student's row if this number has none of its own. */
+  altPhones?: string[];
   createdAt: Date | string;
   name: string;
   phone: string;
@@ -1018,7 +1026,11 @@ const syncTab = async <T extends { createdAt: Date | string; name: string; phone
         continue;
       }
 
-      const row = findRow(rows, entry.phone, entry.courseName) ?? findNamelessRow(rows, entry.phone, entry.courseName);
+      const altPhones = (entry as { altPhones?: string[] }).altPhones ?? [];
+      const row =
+        findRow(rows, entry.phone, entry.courseName) ??
+        altPhones.map((alt) => findRow(rows, alt, entry.courseName)).find(Boolean) ??
+        findNamelessRow(rows, entry.phone, entry.courseName);
 
       if (!row) {
         result.added.push(studentLabel(entry.name, entry.phone));
