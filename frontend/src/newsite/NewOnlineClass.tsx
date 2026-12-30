@@ -35,8 +35,47 @@ const NewOnlineClassInner = () => {
   const reg = useClassRegistration();
   const [video, setVideo] = useState(false);
   const [bridal, setBridal] = useState(false);
-  // Hero clip loops silently; falls back to the photo if it can't load
+  // Hero clip loops with sound at 65%; falls back to the photo if it can't load.
+  // Browsers block sound until the visitor interacts with the page, so if the
+  // unmuted start is refused it plays muted and turns the sound on at the
+  // first tap, click or key press, unless the visitor has used the button.
   const [heroVideo, setHeroVideo] = useState(true);
+  const heroRef = useRef<HTMLVideoElement>(null);
+  const heroChose = useRef(false);
+  const [heroMuted, setHeroMuted] = useState(true);
+  useEffect(() => {
+    const v = heroRef.current;
+    if (!v) return;
+    v.volume = 0.65;
+    const events = ["pointerdown", "touchend", "keydown"] as const;
+    const unlock = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.(".hero-sound")) return;
+      remove();
+      if (heroChose.current) return;
+      v.muted = false;
+      v.play().then(() => setHeroMuted(false)).catch(() => { v.muted = true; });
+    };
+    const remove = () => events.forEach((ev) => document.removeEventListener(ev, unlock, true));
+    v.muted = false;
+    v.play()
+      .then(() => setHeroMuted(false))
+      .catch(() => {
+        v.muted = true;
+        setHeroMuted(true);
+        void v.play().catch(() => undefined);
+        events.forEach((ev) => document.addEventListener(ev, unlock, true));
+      });
+    return remove;
+  }, [heroVideo]);
+  const toggleHeroSound = () => {
+    const v = heroRef.current;
+    if (!v) return;
+    heroChose.current = true;
+    v.volume = 0.65;
+    v.muted = !v.muted;
+    if (!v.muted) void v.play().catch(() => undefined);
+    setHeroMuted(v.muted);
+  };
   const act: Actions = {
     online: reg.openOnline,
     offline: reg.openOffline,
@@ -46,7 +85,7 @@ const NewOnlineClassInner = () => {
 
   useReveal(root);
   useHashScroll(location.hash);
-  usePageMeta(ui("title.online"), "Meera Sakhrani's live Online Masterclass in four parts: dedicated skin work for problematic skin, her signature glam look, the right technique to use brushes, and step-by-step photo editing. Join from anywhere.");
+  usePageMeta(ui("title.online"), "Meera Sakhrani's live Online Masterclass in four parts: her signature bridal glam look, dedicated skin work for problematic skin, the right technique to use brushes, and step-by-step photo editing. Join from anywhere.");
 
   return (
     <div className="ns page-online" data-lang={lang} ref={root}>
@@ -56,9 +95,9 @@ const NewOnlineClassInner = () => {
           <div className="hero-photo">
             {heroVideo ? (
               <video
+                ref={heroRef}
                 src={HERO_VIDEO.src}
                 poster={HERO_VIDEO.poster}
-                autoPlay
                 muted
                 loop
                 playsInline
@@ -68,6 +107,24 @@ const NewOnlineClassInner = () => {
               />
             ) : (
               <img src={IMG.onlineHero} alt="Meera Sakhrani teaching the online makeup masterclass" />
+            )}
+            {heroVideo && (
+              <button
+                type="button"
+                className="hero-sound"
+                onClick={toggleHeroSound}
+                aria-pressed={!heroMuted}
+                aria-label={heroMuted ? t("ol.sndOn") : t("ol.sndOff")}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+                  {heroMuted ? (
+                    <path d="M16 9.5l5 5M21 9.5l-5 5" />
+                  ) : (
+                    <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+                  )}
+                </svg>
+              </button>
             )}
           </div>
           <div className="hero-copy">
@@ -140,16 +197,16 @@ const NewOnlineClassInner = () => {
                   {"01"}
                 </span>
                 <span className="part-k">{t("ond.k1")}</span>
-                <h3>{t("ond.p0h")}</h3>
-                <p>{t("ond.p0")}</p>
+                <h3>{t("ond.p1h")}</h3>
+                <p>{t("ond.p1")}</p>
               </div>
               <div className="card">
                 <span className="num">
                   {"02"}
                 </span>
                 <span className="part-k">{t("ond.k2")}</span>
-                <h3>{t("ond.p1h")}</h3>
-                <p>{t("ond.p1")}</p>
+                <h3>{t("ond.p0h")}</h3>
+                <p>{t("ond.p0")}</p>
               </div>
               <div className="card">
                 <span className="num">
@@ -256,15 +313,15 @@ const NewOnlineClassInner = () => {
                   </li>
                   <li>
                     <time>
-                      {"12:30 – 1:00"}
+                      {"12:30 – 2:45"}
                     </time>
-                    <span>{t("ond.f1b")}</span>
+                    <span>{t("ond.f2")}</span>
                   </li>
                   <li>
                     <time>
-                      {"1:00 – 3:15"}
+                      {"2:45 – 3:15"}
                     </time>
-                    <span>{t("ond.f2")}</span>
+                    <span>{t("ond.f1b")}</span>
                   </li>
                   <li>
                     <time>

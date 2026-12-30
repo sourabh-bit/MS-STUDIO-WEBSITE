@@ -109,6 +109,11 @@ html:has(.ns){scroll-behavior:smooth;scroll-padding-top:90px}
 .ns .hero-photo{position:relative;overflow:hidden;min-height:520px;border-radius:0 220px 220px 0}
 .ns .hero-photo img{object-position:center 20%;animation:ns-zoom 14s ease-out both}
 .ns .hero-photo video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.ns .hero-sound{position:absolute;left:20px;bottom:20px;z-index:2;display:grid;place-items:center;width:38px;height:38px;padding:0;border-radius:50%;background:rgba(40,18,26,.4);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.6);color:#fff;cursor:pointer;transition:background .2s}
+.ns .hero-sound:hover{background:rgba(40,18,26,.6)}
+.ns .hero-sound:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ns .hero-sound svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ns .hero-sound svg path:first-child{fill:#fff}
 @keyframes ns-zoom{from{transform:scale(1.08)}to{transform:scale(1)}}
 .ns .hero-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(40,18,26,.72) 0%,rgba(40,18,26,.28) 30%,transparent 48%),linear-gradient(180deg,rgba(40,18,26,.32) 0%,transparent 22%);pointer-events:none}
 /* the photo has a thin dark edge: push it outside the frame */

@@ -166,16 +166,16 @@ const NewHomeInner = () => {
                   {"01"}
                 </span>
                 <span className="part-k">{t("ond.k1")}</span>
-                <h3>{t("ond.p0h")}</h3>
-                <p>{t("ond.p0")}</p>
+                <h3>{t("ond.p1h")}</h3>
+                <p>{t("ond.p1")}</p>
               </div>
               <div className="card">
                 <span className="num">
                   {"02"}
                 </span>
                 <span className="part-k">{t("ond.k2")}</span>
-                <h3>{t("ond.p1h")}</h3>
-                <p>{t("ond.p1")}</p>
+                <h3>{t("ond.p0h")}</h3>
+                <p>{t("ond.p0")}</p>
               </div>
               <div className="card">
                 <span className="num">
