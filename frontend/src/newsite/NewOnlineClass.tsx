@@ -46,7 +46,7 @@ const NewOnlineClassInner = () => {
 
   useReveal(root);
   useHashScroll(location.hash);
-  usePageMeta(ui("title.online"), "Meera Sakhrani's live Online Masterclass in three parts: her signature glam look, the right technique to use brushes, and step-by-step photo editing. Join from anywhere.");
+  usePageMeta(ui("title.online"), "Meera Sakhrani's live Online Masterclass in four parts: dedicated skin work for problematic skin, her signature glam look, the right technique to use brushes, and step-by-step photo editing. Join from anywhere.");
 
   return (
     <div className="ns page-online" data-lang={lang} ref={root}>
@@ -134,28 +134,36 @@ const NewOnlineClassInner = () => {
               <div className="script">{t("ol.l.s")}</div>
               <h2>{t("ol.l.h")}</h2>
             </div>
-            <div className="two parts3 reveal">
+            <div className="two parts4 reveal">
               <div className="card">
                 <span className="num">
                   {"01"}
                 </span>
                 <span className="part-k">{t("ond.k1")}</span>
-                <h3>{t("ond.p1h")}</h3>
-                <p>{t("ond.p1")}</p>
+                <h3>{t("ond.p0h")}</h3>
+                <p>{t("ond.p0")}</p>
               </div>
               <div className="card">
                 <span className="num">
                   {"02"}
                 </span>
                 <span className="part-k">{t("ond.k2")}</span>
-                <h3>{t("ond.p2h")}</h3>
-                <p>{t("ond.p2")}</p>
+                <h3>{t("ond.p1h")}</h3>
+                <p>{t("ond.p1")}</p>
               </div>
               <div className="card">
                 <span className="num">
                   {"03"}
                 </span>
                 <span className="part-k">{t("ond.k3")}</span>
+                <h3>{t("ond.p2h")}</h3>
+                <p>{t("ond.p2")}</p>
+              </div>
+              <div className="card">
+                <span className="num">
+                  {"04"}
+                </span>
+                <span className="part-k">{t("ond.k4")}</span>
                 <h3>{t("ond.p3h")}</h3>
                 <p>{t("ond.p3")}</p>
               </div>
@@ -248,7 +256,13 @@ const NewOnlineClassInner = () => {
                   </li>
                   <li>
                     <time>
-                      {"12:30 – 3:15"}
+                      {"12:30 – 1:00"}
+                    </time>
+                    <span>{t("ond.f1b")}</span>
+                  </li>
+                  <li>
+                    <time>
+                      {"1:00 – 3:15"}
                     </time>
                     <span>{t("ond.f2")}</span>
                   </li>

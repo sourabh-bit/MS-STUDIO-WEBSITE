@@ -190,6 +190,7 @@ html:has(.ns){scroll-behavior:smooth;scroll-padding-top:90px}
 /* Cards */
 .ns .two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
 .ns .two.parts3{grid-template-columns:repeat(3,1fr)}
+.ns .two.parts4{grid-template-columns:repeat(2,1fr)}
 .ns .part-k{display:block;font-size:10.5px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--rose);margin-bottom:6px}
 .ns[data-lang=hi] .part-k{letter-spacing:.04em;font-size:12px}
 .ns .card{background:var(--box-grad);border:1px solid var(--line);border-radius:24px;padding:30px;position:relative;box-shadow:var(--shadow-s)}
@@ -510,7 +511,7 @@ html.ns-menu-open .ns .links{touch-action:pan-y}
 .ns .play{left:20px;top:20px}
 .ns .photo-quote{left:22px;right:70px;bottom:30px}
 .ns .hero-copy{padding:36px 22px 40px}
-.ns .classes,.ns .two,.ns .two.parts3,.ns .jgrid,.ns .bridal,.ns .venue{grid-template-columns:1fr}
+.ns .classes,.ns .two,.ns .two.parts3,.ns .two.parts4,.ns .jgrid,.ns .bridal,.ns .venue{grid-template-columns:1fr}
 .ns .grid3{grid-template-columns:1fr 1fr}
 .ns .tgrid{grid-template-columns:1fr 1fr}
 .ns .t.big{grid-row:auto;grid-column:span 2}
