@@ -61,3 +61,12 @@ export const ONLINE_CLASS_DETAILS = {
   joiningNote: "Your link to join the live session will be shared with you on WhatsApp before the class begins.",
   supportWhatsApp: "919818793850",
 } as const;
+
+// Values for the approved WhatsApp template "masterclass_join_link" after
+// {{1}} (the student's name): {{2}} date, {{3}} time, {{4}} joining note.
+// Must match the number of variables in the approved template.
+export const CLASS_LINK_TEMPLATE_VALUES = [
+  "Sunday, 3 January 2027",
+  "12:00 PM (IST)",
+  "Please join 30 minutes before the class starts",
+];

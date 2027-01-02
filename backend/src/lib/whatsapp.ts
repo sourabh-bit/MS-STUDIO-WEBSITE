@@ -4,8 +4,8 @@ import { env } from "../config/env.js";
 
 // WhatsApp Cloud API (Meta). A business can only start a conversation with
 // an approved message template, so the class link goes out as one:
-// template env.whatsappTemplateName with {{1}} = the student's name in the
-// body and a URL button whose dynamic part {{1}} is the student's join
+// template env.whatsappTemplateName with {{1}} = the student's name and
+// {{2}}..{{4}} = CLASS_LINK_TEMPLATE_VALUES in the body, and a URL button whose dynamic part {{1}} is the student's join
 // token (button URL in the template: <CLASS_LINK_BASE_URL>/{{1}}).
 
 export const isWhatsAppConfigured = () =>
@@ -20,7 +20,7 @@ export class WhatsAppError extends Error {
   }
 }
 
-export const sendClassLinkTemplate = async (input: { phone: string; name: string; token: string }) => {
+export const sendClassLinkTemplate = async (input: { phone: string; name: string; token: string; extraParams?: string[] }) => {
   const to = input.phone.replace(/\D/g, "");
 
   const response = await fetch(
@@ -37,7 +37,13 @@ export const sendClassLinkTemplate = async (input: { phone: string; name: string
           name: env.whatsappTemplateName,
           language: { code: env.whatsappTemplateLanguage },
           components: [
-            { type: "body", parameters: [{ type: "text", text: cleanParam(input.name) }] },
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: cleanParam(input.name) },
+                ...(input.extraParams ?? []).map((text) => ({ type: "text", text: cleanParam(text, 200) })),
+              ],
+            },
             { type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: input.token }] },
           ],
         },

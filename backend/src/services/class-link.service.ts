@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-import { CURRENT_ONLINE_COURSE_NAME, ONLINE_CLASS_DETAILS } from "../config/courses.js";
+import { CLASS_LINK_TEMPLATE_VALUES, CURRENT_ONLINE_COURSE_NAME, ONLINE_CLASS_DETAILS } from "../config/courses.js";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
 import { isEmailConfigured, sendClassLinkEmail } from "../lib/mailer.js";
@@ -263,6 +263,7 @@ export const deliverClassLinks = async (options: DeliverOptions = {}): Promise<D
             phone: student.phone,
             name: student.name,
             token: student.joinToken as string,
+            extraParams: CLASS_LINK_TEMPLATE_VALUES,
           });
           await OnlineRegistration.updateOne(
             { _id: student._id },
