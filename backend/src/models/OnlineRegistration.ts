@@ -33,7 +33,23 @@ onlineRegistrationSchema.add({
   bankTxnId: { type: String, default: "", trim: true },
   paidAt: { type: Date, default: null },
   invoiceNo: { type: String, default: "", trim: true },
+  // Personal class link (services/class-link.service.ts). joinToken is the
+  // part of our short link (…/api/join/<token>) that leads to zoomJoinUrl.
+  zoomRegistrantId: { type: String },
+  zoomJoinUrl: { type: String },
+  zoomEmail: { type: String },
+  joinToken: { type: String },
+  linkWhatsAppSentAt: { type: Date },
+  linkWhatsAppMessageId: { type: String, index: true, sparse: true },
+  linkWhatsAppStatus: { type: String },
+  linkWhatsAppError: { type: String },
+  linkEmailSentAt: { type: Date },
+  linkEmailError: { type: String },
+  linkOpenedAt: { type: Date },
+  linkOpenCount: { type: Number },
 });
+
+onlineRegistrationSchema.index({ joinToken: 1 }, { unique: true, sparse: true });
 
 // One registration per person per course — also the backstop if two
 // submissions race each other past the service-level duplicate check.

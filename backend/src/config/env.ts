@@ -163,4 +163,26 @@ export const env = {
   sheetSyncIntervalMs: Number(
     readOptional("SHEET_SYNC_INTERVAL_MS") || (appEnv === "production" ? 10 * 60 * 1000 : 0),
   ),
+  // Personal class links (services/class-link.service.ts): every paid online
+  // student is registered on the Zoom meeting through a Server-to-Server
+  // OAuth app, which gives each one their own join link, and that link is
+  // sent on WhatsApp (Meta Cloud API, approved template) and by email.
+  zoomAccountId: readOptional("ZOOM_ACCOUNT_ID"),
+  zoomClientId: readOptional("ZOOM_CLIENT_ID"),
+  zoomClientSecret: readOptional("ZOOM_CLIENT_SECRET"),
+  zoomMeetingId: readOptional("ZOOM_MEETING_ID").replace(/\D/g, ""),
+  whatsappPhoneNumberId: readOptional("WHATSAPP_PHONE_NUMBER_ID"),
+  whatsappAccessToken: readOptional("WHATSAPP_ACCESS_TOKEN"),
+  whatsappTemplateName: readOptional("WHATSAPP_TEMPLATE_NAME") || "masterclass_join_link",
+  whatsappTemplateLanguage: readOptional("WHATSAPP_TEMPLATE_LANGUAGE") || "en",
+  whatsappGraphVersion: readOptional("WHATSAPP_GRAPH_VERSION") || "v23.0",
+  // Webhook for delivery receipts (sent / delivered / read / failed).
+  whatsappWebhookVerifyToken: readOptional("WHATSAPP_WEBHOOK_VERIFY_TOKEN"),
+  whatsappAppSecret: readOptional("WHATSAPP_APP_SECRET"),
+  // The link students get is ours (…/api/join/<token>), which redirects to
+  // their Zoom link: it can be tracked, and replaced if one is leaked.
+  classLinkBaseUrl: (readOptional("CLASS_LINK_BASE_URL") || "https://api.meerasakhrani.in/api/join").replace(/\/+$/, ""),
+  // Off until the bulk send has gone out; then "true" makes every new
+  // payment get its link straight away.
+  classLinkAutoSend: readOptional("CLASS_LINK_AUTO_SEND").toLowerCase() === "true",
 };

@@ -11,6 +11,7 @@ import { authRouter } from "./routes/auth.routes.js";
 import { paymentCallbackRouter, paymentRouter } from "./routes/payment.routes.js";
 import { interestRouter } from "./routes/interest.routes.js";
 import { registrationRouter } from "./routes/registration.routes.js";
+import { joinRouter, whatsappWebhookRouter } from "./routes/class-link.routes.js";
 import { backfillPaymentTypes } from "./services/payment.service.js";
 
 const app = express();
@@ -68,6 +69,12 @@ const isTrustedBrowserOrigin = (origin?: string | null) => {
 // allowlist. Registering this first means these two routes are fully
 // handled and responded to before the CORS middleware below ever runs.
 app.use("/api/payments", paymentCallbackRouter);
+
+// Students' personal class links (opened from WhatsApp/email, so no Origin)
+// and Meta's WhatsApp delivery receipts (server-to-server, raw body for the
+// signature check): both outside the CORS allowlist and the JSON parser.
+app.use("/api/join", joinRouter);
+app.use("/api/whatsapp", whatsappWebhookRouter);
 
 app.use(helmet());
 

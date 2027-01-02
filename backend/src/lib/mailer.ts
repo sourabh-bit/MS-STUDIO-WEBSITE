@@ -332,3 +332,93 @@ export const sendInvoiceEmail = async (to: string, params: InvoiceEmailParams) =
     throw new Error(`Resend failed to send invoice email: ${error.message}`);
   }
 };
+
+export type ClassLinkEmailParams = {
+  customerName: string;
+  joinUrl: string;
+  courseName: string;
+  dateLabel: string;
+  timeLabel: string;
+  supportWhatsApp: string;
+};
+
+// The student's personal join link for the live online class (also sent on
+// WhatsApp; this is the backup).
+export const buildClassLinkEmail = (params: ClassLinkEmailParams) => {
+  const name = escapeHtml(params.customerName);
+  const url = escapeHtml(params.joinUrl);
+  const support = params.supportWhatsApp.replace(/\D/g, "");
+
+  const html = `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4efe9;padding:32px 0;font-family:Georgia,'Times New Roman',serif;">
+  <tr>
+    <td align="center">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden;box-shadow:0 4px 18px rgba(60,40,50,0.06);">
+        <tr>
+          <td style="padding:32px 32px 8px;text-align:center;">
+            <p style="margin:0;font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:${BRAND_COLOR};font-family:Arial,Helvetica,sans-serif;">Meera Sakhrani Beauty</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:8px 32px 24px;text-align:center;border-bottom:1px solid #f0e6ea;">
+            <h1 style="margin:0;font-size:22px;font-weight:400;color:#3a3235;">Your link to join the live class</h1>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:28px 32px 8px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3a3235;">
+            <p style="margin:0 0 16px;">Dear ${name},</p>
+            <p style="margin:0 0 16px;">Your seat for <strong>${escapeHtml(params.courseName)}</strong> is confirmed.</p>
+            <p style="margin:0 0 4px;"><strong>Date:</strong> ${escapeHtml(params.dateLabel)}</p>
+            <p style="margin:0 0 20px;"><strong>Time:</strong> ${escapeHtml(params.timeLabel)}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 32px 24px;text-align:center;">
+            <a href="${url}" style="display:inline-block;padding:14px 34px;background:${BRAND_COLOR};color:#ffffff;text-decoration:none;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;letter-spacing:0.04em;font-weight:600;">Join the live class</a>
+            <p style="margin:14px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#8a7a83;word-break:break-all;">${url}</p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:0 32px 24px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.65;color:#3a3235;">
+            <p style="margin:0 0 12px;">This link is only for you. Please don't share it: anyone who uses it joins under your name.</p>
+            <p style="margin:0 0 12px;">Please join 10 to 15 minutes early, with the Zoom app installed.</p>
+            <p style="margin:0;">Trouble joining? Message us on WhatsApp: <a href="https://wa.me/${support}" style="color:${BRAND_COLOR};">+${support}</a></p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:4px 32px 28px;font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.65;color:#3a3235;">
+            <p style="margin:0;">See you in class,<br><strong>Team Meera Sakhrani Beauty</strong></p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>`;
+
+  const text = `Dear ${params.customerName},
+
+Your seat for ${params.courseName} is confirmed.
+
+Date: ${params.dateLabel}
+Time: ${params.timeLabel}
+
+Join the live class: ${params.joinUrl}
+
+This link is only for you. Please don't share it: anyone who uses it joins under your name.
+Please join 10 to 15 minutes early, with the Zoom app installed.
+Trouble joining? Message us on WhatsApp: +${support}
+
+See you in class,
+Team Meera Sakhrani Beauty`;
+
+  return { subject: `Your link to join: ${params.courseName}`, text, html };
+};
+
+export const sendClassLinkEmail = async (to: string, params: ClassLinkEmailParams) => {
+  const { subject, text, html } = buildClassLinkEmail(params);
+  const { error } = await getResendClient().emails.send({ from: env.resendFrom, to, subject, text, html });
+
+  if (error) {
+    throw new Error(`Resend failed to send the class link email: ${error.message}`);
+  }
+};

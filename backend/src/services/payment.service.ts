@@ -22,6 +22,7 @@ import { nextInvoiceNumber, renderInvoicePdf } from "./invoice.service.js";
 import { CLASS_VARIANTS, toClassVariant, type ClassVariant } from "../db/class-databases.js";
 import { paymentModelFor, type PaymentDocument } from "../models/Payment.js";
 import { OnlineRegistration } from "../models/OnlineRegistration.js";
+import { deliverClassLinkAfterPayment } from "./class-link.service.js";
 import { registrationModelFor } from "./registration.service.js";
 import type {
   GatewayPayload,
@@ -624,6 +625,10 @@ export const syncOnlineRegistrationPayment = async (
           ...(status === "SUCCESS" ? { paidAt: new Date() } : {}),
         },
       });
+
+      if (status === "SUCCESS") {
+        void deliverClassLinkAfterPayment(payment.courseName, payment.mobile);
+      }
       return;
     }
 
