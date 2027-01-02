@@ -4,6 +4,7 @@
 //
 //   npx tsx scripts/zoom-test-links.ts             settings only
 //   npx tsx scripts/zoom-test-links.ts --create    + two test links
+//   npx tsx scripts/zoom-test-links.ts --create --count=5 --tag=dummy   five, dummy1..5@
 //
 // Cancel the test registrations afterwards on zoom.us: the meeting's page >
 // Registration > Manage Attendees (View) > select them > Cancel Registration.
@@ -36,10 +37,15 @@ const main = async () => {
     throw new Error("Turn on Registration (Required) for the meeting first.");
   }
 
-  const results = await registerBatch([
-    { email: "zoomtest1@meerasakhrani.in", firstName: "Test", lastName: "Student One" },
-    { email: "zoomtest2@meerasakhrani.in", firstName: "Test", lastName: "Student Two" },
-  ]);
+  const count = Math.min(30, Math.max(1, Number(process.argv.find((a) => a.startsWith("--count="))?.split("=")[1] ?? 2)));
+  const tag = process.argv.find((a) => a.startsWith("--tag="))?.split("=")[1] ?? "zoomtest";
+  const results = await registerBatch(
+    Array.from({ length: count }, (_, i) => ({
+      email: `${tag}${i + 1}@meerasakhrani.in`,
+      firstName: "Test",
+      lastName: `Student ${i + 1}`,
+    })),
+  );
 
   console.log("\nTest links (don't share them):");
   results.forEach((result, index) => console.log(`\n${index + 1}. ${result.email}\n   ${result.join_url}`));

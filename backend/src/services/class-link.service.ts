@@ -8,6 +8,7 @@ import { isTestPhone } from "../lib/test-phones.js";
 import { isWhatsAppConfigured, sendClassLinkTemplate } from "../lib/whatsapp.js";
 import { isZoomConfigured, registerBatch } from "../lib/zoom.js";
 import { OnlineRegistration } from "../models/OnlineRegistration.js";
+import { ClassLinkTest } from "../models/ClassLinkTest.js";
 
 // Personal class links for the online masterclass.
 //
@@ -372,10 +373,19 @@ export const recordWhatsAppStatus = async (update: {
   status: string;
   errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
 }) => {
-  const student = await OnlineRegistration.findOne({ linkWhatsAppMessageId: update.id }, { linkWhatsAppStatus: 1 }).lean<{
+  let model: typeof OnlineRegistration | typeof ClassLinkTest = OnlineRegistration;
+  let student = await OnlineRegistration.findOne({ linkWhatsAppMessageId: update.id }, { linkWhatsAppStatus: 1 }).lean<{
     _id: unknown;
     linkWhatsAppStatus?: string;
   } | null>();
+
+  if (!student) {
+    model = ClassLinkTest;
+    student = await ClassLinkTest.findOne({ linkWhatsAppMessageId: update.id }, { linkWhatsAppStatus: 1 }).lean<{
+      _id: unknown;
+      linkWhatsAppStatus?: string;
+    } | null>();
+  }
 
   if (!student) {
     return;
@@ -384,7 +394,7 @@ export const recordWhatsAppStatus = async (update: {
   if (update.status === "failed") {
     const error = update.errors?.[0];
     const detail = [error?.code, error?.error_data?.details || error?.message || error?.title].filter(Boolean).join(": ");
-    await OnlineRegistration.updateOne(
+    await (model as typeof OnlineRegistration).updateOne(
       { _id: student._id },
       { $set: { linkWhatsAppStatus: "failed", linkWhatsAppError: `Not delivered: ${detail || "unknown reason"}` } },
     );
@@ -395,6 +405,68 @@ export const recordWhatsAppStatus = async (update: {
   const next = STATUS_RANK[update.status];
 
   if (next !== undefined && next > current && student.linkWhatsAppStatus !== "failed") {
-    await OnlineRegistration.updateOne({ _id: student._id }, { $set: { linkWhatsAppStatus: update.status } });
+    await (model as typeof OnlineRegistration).updateOne({ _id: student._id }, { $set: { linkWhatsAppStatus: update.status } });
+  }
+};
+
+// A test send to any number, through the same Zoom + WhatsApp path as a
+// student's, without a registration (see models/ClassLinkTest.ts). Sending
+// to the same number again reuses its Zoom link and short link.
+export const sendTestClassLink = async (input: { phone: string; name: string }) => {
+  let digits = digitsOf(input.phone);
+
+  if (digits.length === 10) {
+    digits = `91${digits}`;
+  }
+
+  if (digits.length < 11) {
+    throw new Error(`${input.phone}: give a full mobile number (10 digits for India, or with the country code).`);
+  }
+
+  const phone = `+${digits}`;
+  let test = await ClassLinkTest.findOne({ phone });
+
+  if (!test) {
+    test = await ClassLinkTest.create({ phone, name: input.name });
+  } else if (test.name !== input.name) {
+    test.name = input.name;
+  }
+
+  if (!test.zoomJoinUrl) {
+    const zoomEmail = `linktest${digits}@meerasakhrani.in`;
+    const [result] = await registerBatch([{ email: zoomEmail, ...splitName(input.name) }]);
+
+    if (!result?.join_url) {
+      throw new Error(`${phone}: Zoom returned no link.`);
+    }
+
+    test.zoomJoinUrl = result.join_url;
+    test.zoomRegistrantId = result.registrant_id;
+    test.zoomEmail = zoomEmail;
+  }
+
+  if (!test.joinToken) {
+    test.joinToken = newToken();
+  }
+
+  await test.save();
+
+  try {
+    const messageId = await sendClassLinkTemplate({
+      phone,
+      name: input.name,
+      token: test.joinToken,
+      extraParams: CLASS_LINK_TEMPLATE_VALUES,
+    });
+    test.linkWhatsAppSentAt = new Date();
+    test.linkWhatsAppMessageId = messageId;
+    test.linkWhatsAppStatus = "accepted";
+    test.linkWhatsAppError = undefined;
+    await test.save();
+    return { phone, link: joinLinkFor(test.joinToken), ok: true as const };
+  } catch (error) {
+    test.linkWhatsAppError = error instanceof Error ? error.message : "unknown error";
+    await test.save();
+    return { phone, link: joinLinkFor(test.joinToken), ok: false as const, error: test.linkWhatsAppError };
   }
 };

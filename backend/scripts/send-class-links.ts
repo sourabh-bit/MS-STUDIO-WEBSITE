@@ -9,6 +9,8 @@
 //                                                           test on one number
 //   npx tsx scripts/send-class-links.ts --apply             send to everyone
 //   npx tsx scripts/send-class-links.ts --status            who got it, who opened it
+//   npx tsx scripts/send-class-links.ts --test-to=98XXXXXXXX,97XXXXXXXX
+//                                                           test send to any numbers (not students)
 //
 // Other flags: --no-whatsapp, --no-email, --resend (send again to people who
 // already got it), --course="<course name>".
@@ -21,7 +23,7 @@ import { isTestPhone } from "../src/lib/test-phones.js";
 import { isWhatsAppConfigured } from "../src/lib/whatsapp.js";
 import { getMeeting, isZoomConfigured } from "../src/lib/zoom.js";
 import { OnlineRegistration } from "../src/models/OnlineRegistration.js";
-import { deliverClassLinks } from "../src/services/class-link.service.js";
+import { deliverClassLinks, sendTestClassLink } from "../src/services/class-link.service.js";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
@@ -128,6 +130,32 @@ const showStatus = async () => {
 
 const main = async () => {
   await connectToDatabase();
+
+  // Test send to any numbers, kept apart from the students:
+  //   --test-to=98XXXXXXXX,97XXXXXXXX [--test-name="Test Student"]
+  const testTo = value("test-to");
+
+  if (testTo) {
+    if (!isZoomConfigured() || !isWhatsAppConfigured()) {
+      throw new Error("Zoom and WhatsApp must both be set up in .env for a test send.");
+    }
+
+    const numbers = testTo.split(",").map((n) => n.trim()).filter(Boolean);
+    const baseName = value("test-name") || "Test Student";
+
+    for (const [index, number] of numbers.entries()) {
+      const name = numbers.length > 1 ? `${baseName} ${index + 1}` : baseName;
+
+      try {
+        const result = await sendTestClassLink({ phone: number, name });
+        console.log(`${result.ok ? "✓" : "✗"} ${result.phone} (${name}): ${result.ok ? "WhatsApp sent" : result.error}\n   ${result.link}`);
+      } catch (error) {
+        console.log(`✗ ${number}: ${error instanceof Error ? error.message : error}`);
+      }
+    }
+
+    return;
+  }
 
   if (flag("status")) {
     await showStatus();

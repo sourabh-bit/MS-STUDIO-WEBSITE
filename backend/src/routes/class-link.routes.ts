@@ -7,6 +7,7 @@ import { connectToDatabase } from "../db/connect.js";
 import { logger } from "../lib/logger.js";
 import { isValidWebhookSignature, statusUpdatesFrom } from "../lib/whatsapp.js";
 import { OnlineRegistration } from "../models/OnlineRegistration.js";
+import { ClassLinkTest } from "../models/ClassLinkTest.js";
 import { recordWhatsAppStatus } from "../services/class-link.service.js";
 
 // GET /api/join/:token — a student's personal link: counts the visit and
@@ -40,11 +41,19 @@ joinRouter.get("/:token", joinLimiter, async (request: Request, response: Respon
 
   try {
     await connectToDatabase();
-    const student = await OnlineRegistration.findOneAndUpdate(
-      { joinToken: token, zoomJoinUrl: { $exists: true, $ne: "" }, paymentStatus: { $ne: "REFUNDED" } },
-      { $inc: { linkOpenCount: 1 }, $min: { linkOpenedAt: new Date() } },
-      { projection: { zoomJoinUrl: 1 } },
-    ).lean<{ zoomJoinUrl?: string } | null>();
+    const visit = { $inc: { linkOpenCount: 1 }, $min: { linkOpenedAt: new Date() } };
+    const student =
+      (await OnlineRegistration.findOneAndUpdate(
+        { joinToken: token, zoomJoinUrl: { $exists: true, $ne: "" }, paymentStatus: { $ne: "REFUNDED" } },
+        visit,
+        { projection: { zoomJoinUrl: 1 } },
+      ).lean<{ zoomJoinUrl?: string } | null>()) ??
+      // A test send (scripts/send-class-links.ts --test-to).
+      (await ClassLinkTest.findOneAndUpdate(
+        { joinToken: token, zoomJoinUrl: { $exists: true, $ne: "" } },
+        visit,
+        { projection: { zoomJoinUrl: 1 } },
+      ).lean<{ zoomJoinUrl?: string } | null>());
 
     if (!student?.zoomJoinUrl) {
       response.status(404).type("html").send(notFoundPage());
